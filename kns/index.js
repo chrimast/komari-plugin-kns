@@ -13,9 +13,9 @@ const PLUGIN_VERSION = require("../komari-plugin.json").version;
 const API = "/api/kns";
 const LEGACY_API = "/api/onebox-bridge";
 const SOURCE_URL = "https://github.com/chrimast/komari-plugin-kns/tree/v" + PLUGIN_VERSION;
-const INSTALLER_URL = "https://raw.githubusercontent.com/chrimast/onebox/e09309c2bc38108e51496cef13c418e8b3f51640/install.sh";
-const INSTALLER_SHA256 = "a315c0e5e860df7d9ce3464d7330a2a29a5f207443405b12e9ba84bba4e5b570";
-const ONEBOX_SCRIPT_VERSION = "1.0.13";
+const INSTALLER_URL = "https://raw.githubusercontent.com/chrimast/onebox/14cde9e5f2430be58500961b618e22c17d7d9732/install.sh";
+const INSTALLER_SHA256 = "018335c8e188a6baf91be4b3752ef5daafec94ddc07eab14ffb48b7464fde8e8";
+const ONEBOX_SCRIPT_VERSION = "1.0.15";
 const ONEBOX_ADAPTER_VERSION = "1.9.0";
 const SUBSCRIPTION_RULES_VERSION = "kns-subscription-v6";
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
@@ -1517,9 +1517,9 @@ function validateDiscovery(job, result) {
   const xrayNodes = xrayRuntime && Array.isArray(xrayRuntime.instances) ? xrayRuntime.instances.slice(0, 100).filter((node) => node && typeof node.tag === "string" && node.tag.length > 0 && node.tag.length <= 128 && node.listen && Number.isInteger(Number(node.listen.port)) && Number(node.listen.port) >= 0 && Number(node.listen.port) <= 65535 && typeof node.protocol === "string").map((node) => ({
     tag: safeText(node.tag, 128), protocol: safeText(node.protocol, 32),
     listen: { port: Number(node.listen.port), address: safeText(node.listen.address || "", 64), transport: "tcp" },
-    managed: node.managed === true, importable: false,
+    managed: node.managed === true, importable: node.importable === true && node.managed !== true && node.protocol === "vless-xhttp",
     options: { security: safeText(node.options && node.options.security || "", 32), sni: safeText(node.options && node.options.sni || "", 253), method: "" },
-    reason: safeText(node.reason || "unsupported_runtime", 64),
+    reason: safeText(node.reason || (node.importable === true ? "" : "unsupported_runtime"), 64),
   })) : [];
   return singBoxNodes.concat(xrayNodes);
 }
@@ -1675,6 +1675,15 @@ function ensureInstance(state, job, callbackInstance) {
     record.managedBy = "onebox";
     record.ownership = "owned";
     record.legacyTag = job.legacyTag;
+    if (record.protocol === "vless-xhttp" && callbackInstance.transport) {
+      const enc = String(credential && credential.encryption || "");
+      const encMode = enc === "none" ? "none" : (enc.split(".")[1] || "native");
+      record.options = Object.assign({}, record.options, {
+        xhttpMode: callbackInstance.transport.mode, xhttpPath: callbackInstance.transport.path,
+        ...(callbackInstance.transport.xPaddingBytes ? { paddingBytes: callbackInstance.transport.xPaddingBytes } : {}),
+        encryption: encMode, ...(encMode !== "none" ? { encryptionAuth: enc.length > 400 ? "mlkem768" : "x25519" } : {}),
+      });
+    }
     record.oneboxTag = callbackInstance.tag || "kns-" + job.instanceId;
     delete record.readOnly;
   }

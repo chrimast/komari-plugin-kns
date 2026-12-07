@@ -2,13 +2,17 @@
 
 This file records public releases. Private development history before the first public release is intentionally not included.
 
+## [1.4.1] - 2026-12-07
+
+- Existing Xray VLESS XHTTP Reality nodes can now be scanned, imported and claimed. A claimed node keeps its UUID, Reality keys, path and VLESS Encryption, is renamed to `kns-<id>`, and its mode, path, padding and encryption are recorded so a later reconfigure starts from the real settings. Multi-user nodes, other transports and nodes without saved keys are listed with the reason they cannot be imported.
+- Pin OneBox `1.0.15` (adapter `1.9.0`) from `chrimast/onebox` commit `14cde9e` with SHA-256 `018335c8e188a6baf91be4b3752ef5daafec94ddc07eab14ffb48b7464fde8e8`. This OneBox release also adds an interactive Xray menu.
+
 ## [1.4.0] - 2026-12-07
 
 - Add the `VLESS XHTTP Reality` protocol, served by a new Xray runtime (`onebox-xray`) next to the shared sing-box runtime. Options: XHTTP mode, path, padding bytes, VLESS Encryption (`native`, `xorpub`, `random`, `none`) and its authentication (`x25519`, `mlkem768`). Flow defaults to `xtls-rprx-vision`.
 - Pin OneBox `1.0.13` (adapter `1.9.0`) from `chrimast/onebox` commit `e09309c` with SHA-256 `a315c0e5e860df7d9ce3464d7330a2a29a5f207443405b12e9ba84bba4e5b570`.
 - Validate callbacks per runtime engine: wrong engine, XHTTP transport, padding and encryption strings are rejected. Reconfiguring cannot move an instance between runtimes.
 - Subscriptions: URI (`type=xhttp&mode&path&extra&encryption`), V2RayN/V2RayNG and Mihomo/Stash carry the node. sing-box, Loon, Quantumult X, Surge/Surfboard and Shadowrocket skip it because they cannot represent XHTTP with VLESS Encryption, and the skipped count is reported.
-- Xray nodes cannot be imported or claimed yet.
 - Plugin update checks and downloads now read releases from `chrimast/komari-plugin-kns`.
 
 ## [1.3.5] - 2026-11-20
