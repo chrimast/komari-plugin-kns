@@ -396,3 +396,76 @@ test("default subscriptions keep the reachable dual-stack family when the other 
   assert.match(ipv6Down.body, /8\.8\.8\.8/);
   assert.doesNotMatch(ipv6Down.body, /2606:4700:4700::1111/);
 });
+
+
+test("vless-xhttp renders XHTTP URI, Mihomo and skips clients that cannot represent it", () => {
+  const enc = "mlkem768x25519plus.native.0rtt.AbCdEfGhIjKlMnOpQrStUvWxYz0123456789_-abc";
+  const state = {
+    legacyNodes: [],
+    instances: [
+      {
+        id: "xh1", machineUuid: "machine", name: "xhttp node", protocol: "vless-xhttp", enabled: true, publish: true,
+        listen: { port: 443, transport: "tcp" }, endpoint: { host: "203.0.113.9", hosts: ["203.0.113.9"], port: 443 },
+        tls: { security: "reality", sni: "www.example.com", publicKey: "pub+key", shortId: "deadbeef" },
+        transport: { type: "xhttp", path: "/p a", mode: "stream-one", xPaddingBytes: "100-1000" },
+        credentialCiphertext: encrypted({ type: "uuid", value: "123e4567-e89b-42d3-a456-426614174000", flow: "xtls-rprx-vision", encryption: enc }),
+        health: { state: "healthy" }, tags: [],
+      },
+      {
+        id: "plain", machineUuid: "machine", name: "plain vless", protocol: "vless", enabled: true, publish: true,
+        listen: { port: 8443, transport: "tcp" }, endpoint: { host: "203.0.113.9", hosts: ["203.0.113.9"], port: 8443 },
+        tls: { security: "reality", sni: "www.example.com", publicKey: "pub", shortId: "01" },
+        credentialCiphertext: encrypted({ type: "uuid", value: "123e4567-e89b-42d3-a456-426614174001", flow: "xtls-rprx-vision" }),
+        health: { state: "healthy" }, tags: [],
+      },
+    ],
+  };
+  const build = (format) => buildSubscription(state, { instanceIds: null, excludeUnhealthy: true }, format, (box) => secrets.decryptSecret(box, key));
+  const uri = build("uri");
+  const line = uri.body.split("\n").find((item) => item.includes("type=xhttp"));
+  assert.ok(line, "xhttp URI present");
+  const params = new URL(line).searchParams;
+  assert.equal(params.get("type"), "xhttp");
+  assert.equal(params.get("mode"), "stream-one");
+  assert.equal(params.get("path"), "/p a");
+  assert.equal(params.get("encryption"), enc);
+  assert.equal(params.get("flow"), "xtls-rprx-vision");
+  assert.equal(params.get("security"), "reality");
+  assert.equal(params.get("pbk"), "pub+key");
+  assert.deepEqual(JSON.parse(params.get("extra")), { xPaddingBytes: "100-1000" });
+  const mihomo = build("mihomo-full").body;
+  assert.match(mihomo, /network: "xhttp"/);
+  assert.match(mihomo, /xhttp-opts:/);
+  assert.match(mihomo, /"mode": "stream-one"/);
+  assert.match(mihomo, /"x-padding-bytes": "100-1000"/);
+  assert.match(mihomo, /encryption: "mlkem768x25519plus\.native\.0rtt\./);
+  assert.match(mihomo, /"support-x25519mlkem768": true/);
+  const single = JSON.parse(build("singbox-full").body);
+  assert.deepEqual(single.outbounds.filter((item) => item.type === "vless").map((item) => item.tag), ["plain vless"]);
+  assert.equal(build("singbox-full").successCount, 1);
+  assert.equal(build("singbox-full").skippedCount, 1);
+  for (const format of ["loon", "quanx", "stash"]) assert.doesNotMatch(build(format).body, /xhttp/i, format);
+  assert.equal(build("shadowrocket").skippedCount, 1);
+  assert.doesNotMatch(Buffer.from(build("shadowrocket").body, "base64").toString("utf8"), /type=xhttp/);
+  assert.match(Buffer.from(build("v2rayn").body, "base64").toString("utf8"), /type=xhttp/);
+});
+
+test("vless-xhttp without encryption keeps encryption=none and omits extra when padding is off", () => {
+  const state = {
+    legacyNodes: [],
+    instances: [{
+      id: "xh2", machineUuid: "machine", name: "n", protocol: "vless-xhttp", enabled: true, publish: true,
+      listen: { port: 443, transport: "tcp" }, endpoint: { host: "203.0.113.9", hosts: ["203.0.113.9"], port: 443 },
+      tls: { security: "reality", sni: "www.example.com", publicKey: "p", shortId: "01" },
+      transport: { type: "xhttp", path: "/x", mode: "auto" },
+      credentialCiphertext: encrypted({ type: "uuid", value: "123e4567-e89b-42d3-a456-426614174000", flow: "xtls-rprx-vision", encryption: "none" }),
+      health: { state: "healthy" }, tags: [],
+    }],
+  };
+  const result = buildSubscription(state, { instanceIds: null, excludeUnhealthy: true }, "uri", (box) => secrets.decryptSecret(box, key));
+  const params = new URL(result.body.trim()).searchParams;
+  assert.equal(params.get("encryption"), "none");
+  assert.equal(params.has("extra"), false);
+  const mihomo = buildSubscription(state, { instanceIds: null, excludeUnhealthy: true }, "mihomo-full", (box) => secrets.decryptSecret(box, key)).body;
+  assert.doesNotMatch(mihomo, /\n  encryption:/);
+});

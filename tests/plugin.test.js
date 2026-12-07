@@ -349,7 +349,7 @@ test("admin policy, task callback, remote status, and protected URI subscription
     const report = {
       schema: 1, jobId: request.jobId, machineUuid, status: "succeeded", runtime: { id: "onebox-main", engine: "sing-box" },
       instances: [{ id: request.instance.id, protocol: "vless", listen: { port: 443, transport: "tcp" }, tls: { security: "reality", sni: "www.example.com", publicKey: "public-key", shortId: "01" }, credential: { type: "uuid", value: credentialUuid, flow: "xtls-rprx-vision" }, resources: [{ type: "configFragment", id: "kns-test", owned: true, shared: false }] }],
-      artifactVersion: "1.8.0",
+      artifactVersion: "1.9.0",
     };
     const reportRes = response();
     await routes.get("POST /api/kns/report")({ headers: { authorization: "Bearer " + request.report.oneTimeToken, "content-type": "application/json" }, body: JSON.stringify(report) }, reportRes);
@@ -420,8 +420,8 @@ test("admin policy, task callback, remote status, and protected URI subscription
     await routes.get("POST /api/kns/admin/action")({ ...admin, headers: { host: "monitor.example", origin: "https://monitor.example", "content-type": "application/json" }, body: JSON.stringify({ action: "instance.status", machineUuid, instanceId: request.instance.id, idempotencyKey: "status-during-discovery" }) }, overlappingStatusRes);
     assert.equal(overlappingStatusRes.statusCode, 409);
     assert.equal(JSON.parse(overlappingStatusRes.body).error.code, "runtime_busy");
-    const legacyDiscovery = { schema: 1, adapterVersion: "1.8.0", runtime: { engine: "sing-box", id: "onebox-main" }, instances: [{ tag: "old-vless", protocol: "vless", listen: { port: 8443, address: "::", transport: "tcp" }, managed: false, importable: true, options: { security: "reality", sni: "www.example.com", method: "" }, reason: "" }] };
-    const legacyRuntimeStatus = { schema: 1, adapterVersion: "1.8.0", runtime: { engine: "sing-box", id: "onebox-main", oneboxScriptVersion: "unversioned", oneboxScriptSha256: "a".repeat(64), singBoxVersion: "1.11.0", serviceState: "active" } };
+    const legacyDiscovery = { schema: 1, adapterVersion: "1.9.0", runtime: { engine: "sing-box", id: "onebox-main" }, instances: [{ tag: "old-vless", protocol: "vless", listen: { port: 8443, address: "::", transport: "tcp" }, managed: false, importable: true, options: { security: "reality", sni: "www.example.com", method: "" }, reason: "" }] };
+    const legacyRuntimeStatus = { schema: 1, adapterVersion: "1.9.0", runtime: { engine: "sing-box", id: "onebox-main", oneboxScriptVersion: "unversioned", oneboxScriptSha256: "a".repeat(64), singBoxVersion: "1.11.0", serviceState: "active" } };
     const runtimeStatusMarker = "\nKNS_RUNTIME_STATUS=" + JSON.stringify(legacyRuntimeStatus);
     taskResult = { exit_code: 0, stdout: "KNS_DISCOVERY=" + JSON.stringify(legacyDiscovery) + runtimeStatusMarker };
     await crons.find((item) => item.expression === "@every 15s").handler();
@@ -470,11 +470,11 @@ test("admin policy, task callback, remote status, and protected URI subscription
     assert.equal(legacyRequest.instance.legacyTag, "old-vless");
     const legacyCredentialUuid = "4aaaaaaa-bbbb-4ccc-8ddd-eeeeeeeeeeee";
     const legacyExpectedTag = "kns-" + legacyRequest.instance.id;
-    const legacyClaimDiscovery = { schema: 1, adapterVersion: "1.8.0", runtime: { engine: "sing-box", id: "onebox-main" }, instances: [{ tag: legacyExpectedTag, protocol: "vless", listen: { port: 8443, address: "::", transport: "tcp" }, managed: true, importable: false, options: { security: "reality", sni: "www.example.com", method: "" }, reason: "" }] };
+    const legacyClaimDiscovery = { schema: 1, adapterVersion: "1.9.0", runtime: { engine: "sing-box", id: "onebox-main" }, instances: [{ tag: legacyExpectedTag, protocol: "vless", listen: { port: 8443, address: "::", transport: "tcp" }, managed: true, importable: false, options: { security: "reality", sni: "www.example.com", method: "" }, reason: "" }] };
     const legacyReport = {
       schema: 1, jobId: legacyRequest.jobId, machineUuid, status: "succeeded", runtime: { id: "onebox-main", engine: "sing-box" },
       instances: [{ id: legacyRequest.instance.id, legacyTag: "old-vless", tag: legacyExpectedTag, protocol: "vless", listen: { port: 8443, transport: "tcp" }, tls: { security: "reality", sni: "www.example.com", publicKey: "legacy-public-key", shortId: "01" }, credential: { type: "uuid", value: legacyCredentialUuid, flow: "xtls-rprx-vision" }, resources: [{ type: "oneboxInbound", id: legacyExpectedTag, owned: true, shared: false }] }],
-      artifactVersion: "1.8.0",
+      artifactVersion: "1.9.0",
     };
     const legacyReportRes = response();
     await routes.get("POST /api/kns/report")({ headers: { authorization: "Bearer " + legacyRequest.report.oneTimeToken, "content-type": "application/json" }, body: JSON.stringify(legacyReport) }, legacyReportRes);
@@ -511,11 +511,11 @@ test("admin policy, task callback, remote status, and protected URI subscription
     const scriptUpdateRequest = JSON.parse(Buffer.from(execParams.command.match(/printf %s '([A-Za-z0-9+/=]+)' \| base64 -d/)[1], "base64").toString("utf8"));
     assert.equal(scriptUpdateRequest.instance, null);
     assert.match(scriptUpdateRequest.upgrade.scriptSha256, /^[0-9a-f]{64}$/);
-    const scriptUpdateCallback = { schema: 1, jobId: scriptUpdateRequest.jobId, machineUuid, status: "succeeded", runtime: { id: "onebox-main", engine: "sing-box" }, instances: [], operationResult: { type: "script_update", version: "1.0.11", previousSha256: "b".repeat(64), scriptSha256: scriptUpdateRequest.upgrade.scriptSha256, changed: true }, artifactVersion: "1.8.0" };
+    const scriptUpdateCallback = { schema: 1, jobId: scriptUpdateRequest.jobId, machineUuid, status: "succeeded", runtime: { id: "onebox-main", engine: "sing-box" }, instances: [], operationResult: { type: "script_update", version: "1.0.13", previousSha256: "b".repeat(64), scriptSha256: scriptUpdateRequest.upgrade.scriptSha256, changed: true }, artifactVersion: "1.9.0" };
     const scriptUpdateReportRes = response();
     await routes.get("POST /api/kns/report")({ headers: { authorization: "Bearer " + scriptUpdateRequest.report.oneTimeToken, "content-type": "application/json" }, body: JSON.stringify(scriptUpdateCallback) }, scriptUpdateReportRes);
     assert.equal(scriptUpdateReportRes.statusCode, 204);
-    const scriptRuntimeStatus = { schema: 1, adapterVersion: "1.8.0", runtime: { engine: "sing-box", id: "onebox-main", oneboxScriptVersion: "1.0.11", oneboxScriptSha256: scriptUpdateRequest.upgrade.scriptSha256, singBoxVersion: "1.11.0", serviceState: "active" } };
+    const scriptRuntimeStatus = { schema: 1, adapterVersion: "1.9.0", runtime: { engine: "sing-box", id: "onebox-main", oneboxScriptVersion: "1.0.13", oneboxScriptSha256: scriptUpdateRequest.upgrade.scriptSha256, singBoxVersion: "1.11.0", serviceState: "active" } };
     taskResult = { exit_code: 0, stdout: "KNS_RUNTIME_STATUS=" + JSON.stringify(scriptRuntimeStatus) };
     await crons.find((item) => item.expression === "@every 15s").handler();
     await new Promise((resolve) => setTimeout(resolve, 15));
@@ -532,11 +532,11 @@ test("admin policy, task callback, remote status, and protected URI subscription
     const kernelUpdateRequest = JSON.parse(Buffer.from(execParams.command.match(/printf %s '([A-Za-z0-9+/=]+)' \| base64 -d/)[1], "base64").toString("utf8"));
     assert.equal(kernelUpdateRequest.instance, null);
     assert.equal(kernelUpdateRequest.upgrade.version, "latest");
-    const kernelUpdateCallback = { schema: 1, jobId: kernelUpdateRequest.jobId, machineUuid, status: "succeeded", runtime: { id: "onebox-main", engine: "sing-box" }, instances: [], operationResult: { type: "kernel_update", requestedVersion: "latest", previousVersion: "1.11.0", singBoxVersion: "1.12.0", serviceState: "active" }, artifactVersion: "1.8.0" };
+    const kernelUpdateCallback = { schema: 1, jobId: kernelUpdateRequest.jobId, machineUuid, status: "succeeded", runtime: { id: "onebox-main", engine: "sing-box" }, instances: [], operationResult: { type: "kernel_update", requestedVersion: "latest", previousVersion: "1.11.0", singBoxVersion: "1.12.0", serviceState: "active" }, artifactVersion: "1.9.0" };
     const kernelUpdateReportRes = response();
     await routes.get("POST /api/kns/report")({ headers: { authorization: "Bearer " + kernelUpdateRequest.report.oneTimeToken, "content-type": "application/json" }, body: JSON.stringify(kernelUpdateCallback) }, kernelUpdateReportRes);
     assert.equal(kernelUpdateReportRes.statusCode, 204);
-    const kernelRuntimeStatus = { schema: 1, adapterVersion: "1.8.0", runtime: { engine: "sing-box", id: "onebox-main", oneboxScriptVersion: "1.0.11", oneboxScriptSha256: scriptUpdateRequest.upgrade.scriptSha256, singBoxVersion: "1.12.0", serviceState: "active" } };
+    const kernelRuntimeStatus = { schema: 1, adapterVersion: "1.9.0", runtime: { engine: "sing-box", id: "onebox-main", oneboxScriptVersion: "1.0.13", oneboxScriptSha256: scriptUpdateRequest.upgrade.scriptSha256, singBoxVersion: "1.12.0", serviceState: "active" } };
     taskResult = { exit_code: 0, stdout: "KNS_RUNTIME_STATUS=" + JSON.stringify(kernelRuntimeStatus) };
     await crons.find((item) => item.expression === "@every 15s").handler();
     await new Promise((resolve) => setTimeout(resolve, 15));
@@ -550,7 +550,7 @@ test("admin policy, task callback, remote status, and protected URI subscription
     await routes.get("POST /api/kns/admin/action")({ ...admin, headers: { host: "monitor.example", origin: "https://monitor.example", "content-type": "application/json" }, body: JSON.stringify({ action: "runtime.kernel.update", machineUuid, version: "latest", confirm: true, idempotencyKey: "runtime-kernel-update-callback-missing" }) }, kernelCallbackMissingRes);
     assert.equal(kernelCallbackMissingRes.statusCode, 202, kernelCallbackMissingRes.body);
     const kernelCallbackMissingRequest = JSON.parse(Buffer.from(execParams.command.match(/printf %s '([A-Za-z0-9+/=]+)' \| base64 -d/)[1], "base64").toString("utf8"));
-    taskResult = { exit_code: 1, stdout: "KNS_RUNTIME_STATUS=" + JSON.stringify({ schema: 1, adapterVersion: "1.8.0", runtime: { engine: "sing-box", id: "onebox-main", oneboxScriptVersion: "1.0.11", oneboxScriptSha256: scriptUpdateRequest.upgrade.scriptSha256, singBoxVersion: "1.13.0", serviceState: "active" } }) };
+    taskResult = { exit_code: 1, stdout: "KNS_RUNTIME_STATUS=" + JSON.stringify({ schema: 1, adapterVersion: "1.9.0", runtime: { engine: "sing-box", id: "onebox-main", oneboxScriptVersion: "1.0.13", oneboxScriptSha256: scriptUpdateRequest.upgrade.scriptSha256, singBoxVersion: "1.13.0", serviceState: "active" } }) };
     await crons.find((item) => item.expression === "@every 15s").handler();
     await new Promise((resolve) => setTimeout(resolve, 15));
     const kernelCallbackMissingStateRes = response();

@@ -1034,6 +1034,7 @@
 
   const protocolCatalog = [
     {id:"vless",name:"VLESS Reality",transport:"TCP",needsSni:false},
+    {id:"vless-xhttp",name:"VLESS XHTTP Reality",transport:"TCP",needsSni:false},
     {id:"hysteria2",name:"Hysteria2",transport:"UDP",needsSni:true},
     {id:"trojan",name:"Trojan",transport:"TCP",needsSni:true},
     {id:"vmess",name:"VMess",transport:"TCP",needsSni:true},
@@ -1068,7 +1069,7 @@
     const number=(selector,fallback=0)=>{const parsed=Number(value(selector));return Number.isFinite(parsed)?parsed:fallback;};
     return selectedProtocolIds().map((id)=>{
       const options={};
-      if(id==="vless"){
+      if(id==="vless"||id==="vless-xhttp"){
         options.security="reality";
         const optionalSni=value('[data-protocol-sni="'+id+'"]');if(optionalSni)options.sni=optionalSni;
         options.flow=value('[data-protocol-flow="'+id+'"]')||"xtls-rprx-vision";
@@ -1077,6 +1078,7 @@
         const handshake=value('[data-protocol-handshake-server="'+id+'"]');if(handshake)options.handshakeServer=handshake;
         options.handshakePort=number('[data-protocol-handshake-port="'+id+'"]',443);
         const alpn=list('[data-protocol-alpn="'+id+'"]');if(alpn.length)options.alpn=alpn;
+        if(id==="vless-xhttp"){options.xhttpMode=value('[data-protocol-xhttp-mode="'+id+'"]')||"auto";const xhttpPath=value('[data-protocol-xhttp-path="'+id+'"]');if(xhttpPath)options.xhttpPath=xhttpPath;options.paddingBytes=value('[data-protocol-padding="'+id+'"]')||"100-1000";options.encryption=value('[data-protocol-encryption="'+id+'"]')||"native";if(options.encryption!=="none")options.encryptionAuth=value('[data-protocol-encryption-auth="'+id+'"]')||"x25519";}
       } else if(["hysteria2","trojan","vmess","tuic","anytls"].includes(id)){
         options.sni=value('[data-protocol-sni="'+id+'"]');
         const alpn=list('[data-protocol-alpn="'+id+'"]');if(alpn.length)options.alpn=alpn;
@@ -1114,13 +1116,21 @@
         const methodLabel=el("label","加密方法");const method=document.createElement("select");method.dataset.protocolMethod=spec.id;
         for(const [value,text] of [["aes-128-gcm","AES-128-GCM"],["aes-256-gcm","AES-256-GCM"],["chacha20-ietf-poly1305","ChaCha20-Poly1305"]]){const option=el("option",text);option.value=value;method.append(option);}methodLabel.append(method);advanced.append(methodLabel);
       }
-      if(spec.id==="vless"){
+      if(spec.id==="vless"||spec.id==="vless-xhttp"){
         const optionalSni=document.createElement("input");optionalSni.placeholder="留空自动优选";optionalSni.dataset.protocolSni=spec.id;optionalSni.dataset.protocolSniOptional="true";addAdvanced("Reality SNI（可选）",optionalSni,"留空由 OneBox 自动优选。");
         const flow=selectField([["xtls-rprx-vision","xtls-rprx-vision（推荐）"],["","不指定 flow"]]);flow.dataset.protocolFlow=spec.id;addAdvanced("Flow",flow);
         const fp=selectField([["chrome","chrome（推荐）"],["firefox","firefox"],["safari","safari"],["ios","ios"],["android","android"],["edge","edge"],["360","360"],["qq","qq"],["random","random"]]);fp.dataset.protocolFingerprint=spec.id;addAdvanced("客户端指纹",fp);
-        const spider=document.createElement("input");spider.placeholder="例如 /";spider.dataset.protocolSpiderX=spec.id;addAdvanced("SpiderX（可选）",spider);
+        if(spec.id==="vless"){const spider=document.createElement("input");spider.placeholder="例如 /";spider.dataset.protocolSpiderX=spec.id;addAdvanced("SpiderX（可选）",spider);}
         const handshake=document.createElement("input");handshake.placeholder="留空使用 SNI";handshake.dataset.protocolHandshakeServer=spec.id;addAdvanced("Reality 握手域名（可选）",handshake,"留空使用上面的 SNI。");
         const handshakePort=document.createElement("input");handshakePort.type="number";handshakePort.min="1";handshakePort.max="65535";handshakePort.value="443";handshakePort.dataset.protocolHandshakePort=spec.id;handshakePort.dataset.defaultValue="443";addAdvanced("握手端口",handshakePort);
+      }
+      if(spec.id==="vless-xhttp"){
+        const mode=selectField([["auto","auto（推荐）"],["stream-one","stream-one"],["stream-up","stream-up"],["packet-up","packet-up"]]);mode.dataset.protocolXhttpMode=spec.id;addAdvanced("XHTTP 模式",mode,"需与客户端支持的模式一致。");
+        const xpath=document.createElement("input");xpath.placeholder="留空随机生成";xpath.dataset.protocolXhttpPath=spec.id;addAdvanced("XHTTP 路径（可选）",xpath,"以 / 开头。");
+        const pad=document.createElement("input");pad.value="100-1000";pad.placeholder="100-1000";pad.dataset.protocolPadding=spec.id;pad.dataset.defaultValue="100-1000";addAdvanced("Padding 字节",pad,"N 或 MIN-MAX；填 off 关闭。");
+        const enc=selectField([["native","native（推荐）"],["xorpub","xorpub"],["random","random"],["none","关闭"]]);enc.dataset.protocolEncryption=spec.id;addAdvanced("VLESS Encryption",enc,"后量子加密层；客户端需支持 mlkem768x25519plus。");
+        const auth=selectField([["x25519","x25519（推荐）"],["mlkem768","mlkem768（链接很长）"]]);auth.dataset.protocolEncryptionAuth=spec.id;const authLabel=addAdvanced("Encryption 认证",auth);
+        const syncEnc=()=>{authLabel.hidden=enc.value==="none";refreshProtocolAdvanced();};enc.addEventListener("change",syncEnc);syncEnc();
       }
       if(spec.id==="hysteria2"){
         const alpn=document.createElement("input");alpn.placeholder="h3";alpn.dataset.protocolAlpn=spec.id;addAdvanced("ALPN",alpn,"逗号分隔；留空使用 h3。");
@@ -2109,7 +2119,7 @@
     if(instance.protocol==="shadowsocks")fields.push({name:"method",label:"Shadowsocks 加密方法",type:"select",value:options.method||"aes-128-gcm",options:[["aes-128-gcm","AES-128-GCM"],["aes-256-gcm","AES-256-GCM"],["chacha20-ietf-poly1305","ChaCha20-Poly1305"]]});
     const values=await askOperation({title:"重配置节点",description:"监听地址与对外 Endpoint 分开保存。提交后只显示已受理状态，最终结果需要任务核验。",fields,confirmLabel:"提交重配置"});
     if(!values)return;
-    if(instance.protocol==="vless")options.security="reality";
+    if(["vless","vless-xhttp"].includes(instance.protocol))options.security="reality";
     if(["trojan","vmess","hysteria2","tuic","anytls"].includes(instance.protocol))options.sni=String(values.sni||"").trim();
     if(instance.protocol==="shadowsocks")options.method=values.method;
     try{const result=await postAction({action:"reconfigure",machineUuid:instance.machineUuid,instanceId:instance.id,protocol:instance.protocol,listenPort:Number(values.listenPort),listenAddress:instance.listen.address||"::",options,confirm:true,idempotencyKey:idempotencyKey()});setInstanceStatus(instance.id,"修改任务已提交；等待机器执行和结果核验。"+(result.job&&result.job.id?" 任务编号 "+result.job.id:""),"muted");await refresh();}catch(error){setInstanceStatus(instance.id,error.message,"error");}
@@ -2335,7 +2345,7 @@
     const addSelect=(title,suffix,options,value)=>{const label=el("label",title);const select=document.createElement("select");select.id=prefix+suffix;for(const [optionValue,text] of options){const option=el("option",text);option.value=optionValue;option.selected=optionValue===value;select.append(option);}label.append(select);grid.append(label);};
     const addText=(title,suffix,value,hint)=>{const label=el("label",title);const input=document.createElement("input");input.id=prefix+suffix;input.value=value||"";input.placeholder="逗号分隔";label.append(input,el("small",hint,"small muted"));grid.append(label);};
     const machineOptions=[];
-    const protocolOptions=[["vless","VLESS"],["trojan","Trojan"],["vmess","VMess"],["shadowsocks","Shadowsocks"],["hysteria2","Hysteria2"],["tuic","TUIC"],["anytls","AnyTLS"]];
+    const protocolOptions=[["vless","VLESS"],["vless-xhttp","VLESS XHTTP"],["trojan","Trojan"],["vmess","VMess"],["shadowsocks","Shadowsocks"],["hysteria2","Hysteria2"],["tuic","TUIC"],["anytls","AnyTLS"]];
     addMulti("包含机器","-machines",machineOptions,profile.machineUuids,"留空表示全部；只发布选中机器的节点。",true);
     addMulti("协议","-protocols",protocolOptions,profile.protocols,"留空表示全部；可选择多种协议。");
     editor.append(grid);const advanced=el("details",null,"operation-optional-fields");advanced.append(el("summary","高级筛选"));grid=el("div",null,"grid");

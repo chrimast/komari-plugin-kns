@@ -7,7 +7,7 @@ Komari KNS 是 Komari 的节点管理与订阅插件。你可以在一个页面�
 <a href="https://github.com/liuarui/komari-plugin-kns/releases"><img alt="最新 Release" src="https://img.shields.io/github/v/release/liuarui/komari-plugin-kns?display_name=tag&sort=semver&style=flat-square"></a>
 <a href="docs/compatibility-matrix.md"><img alt="Komari manifest 最低版本 1.4.3" src="https://img.shields.io/badge/Komari-manifest%20%3E%3D1.4.3-16a085?style=flat-square"></a>
 <a href="LICENSE"><img alt="AGPL 3.0 only" src="https://img.shields.io/badge/License-AGPL--3.0--only-f39c12?style=flat-square&logo=gnu&logoColor=white"></a>
-<a href="https://github.com/liuarui/onebox"><img alt="OneBox Adapter 1.8.0" src="https://img.shields.io/badge/OneBox%20Adapter-1.8.0-6f42c1?style=flat-square&logo=linux&logoColor=white"></a>
+<a href="https://github.com/liuarui/onebox"><img alt="OneBox Adapter 1.9.0" src="https://img.shields.io/badge/OneBox%20Adapter-1.9.0-6f42c1?style=flat-square&logo=linux&logoColor=white"></a>
 
 [🖥️ 工作台](#workbench) · [🚀 安装](#install-node) · [🔄 接管](#claim-node) · [📋 任务](#task-status) · [🔗 订阅](#subscriptions) · [🛡️ 安全](#security)
 
@@ -96,7 +96,7 @@ flowchart LR
 - Trojan / AnyTLS：ALPN、跳过证书校验
 - Shadowsocks：加密方法
 
-高级参数区会显示当前非默认配置摘要，并提供“恢复默认”。OneBox 适配器会校验参数类型和范围，未知参数会被拒绝。当前固定的 OneBox 适配器版本为 `1.8.0`，管理脚本锁定 OneBox `v1.0.11`。
+高级参数区会显示当前非默认配置摘要，并提供“恢复默认”。OneBox 适配器会校验参数类型和范围，未知参数会被拒绝。当前固定的 OneBox 适配器版本为 `1.9.0`，管理脚本锁定 `chrimast/onebox` 提交 `e09309c`（OneBox `1.0.13`）。VLESS XHTTP Reality 由独立的 Xray 运行时提供，需要客户端支持 XHTTP 与 VLESS Encryption；sing-box、Loon、Quantumult X、Surge 和 Shadowrocket 订阅会跳过这类节点。
 
 <a id="security"></a>
 ## 🛡️ 数据与安全

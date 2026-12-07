@@ -12,7 +12,7 @@ function cleanLabel(value) {
   return String(value || "node").replace(/[\r\n\u0000-\u001f]/g, " ").trim().slice(0, 80) || "node";
 }
 
-const PROTOCOL_DISPLAY_NAMES = { vless: "VLESS", hysteria2: "Hysteria2", trojan: "Trojan", vmess: "VMess", shadowsocks: "Shadowsocks", tuic: "TUIC", anytls: "AnyTLS" };
+const PROTOCOL_DISPLAY_NAMES = { vless: "VLESS", hysteria2: "Hysteria2", trojan: "Trojan", vmess: "VMess", shadowsocks: "Shadowsocks", tuic: "TUIC", anytls: "AnyTLS", "vless-xhttp": "VLESS XHTTP" };
 function protocolDisplayName(protocol) {
   return PROTOCOL_DISPLAY_NAMES[String(protocol || "").toLowerCase()] || String(protocol || "node");
 }
@@ -93,6 +93,28 @@ function commonProxy(instance) {
         if (vlessAlpn.length) proxy.alpn = vlessAlpn;
       }
       break;
+    case "vless-xhttp": {
+      const options = instance.options || {};
+      const transport = instance.transport || {};
+      const encryption = credValue(credential, ["encryption"]);
+      const padding = String(transport.xPaddingBytes || "");
+      proxy.type = "vless";
+      proxy.uuid = credValue(credential, ["uuid", "id", "value"]);
+      proxy.flow = credValue(credential, ["flow"]) || String(options.flow || "");
+      proxy.network = "xhttp";
+      proxy.udp = true;
+      proxy.tls = true;
+      proxy.servername = sni;
+      proxy["client-fingerprint"] = String(options.fingerprint || "chrome");
+      proxy["reality-opts"] = {
+        "public-key": String(tlsValue(tls, "publicKey", "public_key") || ""),
+        "short-id": String(tlsValue(tls, "shortId", "short_id") || ""),
+        "support-x25519mlkem768": true,
+      };
+      if (encryption && encryption !== "none") proxy.encryption = encryption;
+      proxy["xhttp-opts"] = { path: String(transport.path || options.xhttpPath || "/"), mode: String(transport.mode || options.xhttpMode || "auto"), ...(padding ? { "x-padding-bytes": padding } : {}) };
+      break;
+    }
     case "trojan":
     case "anytls":
       proxy.type = protocol === "anytls" ? "anytls" : "trojan";
@@ -150,6 +172,12 @@ function encodeUri(proxy, instance) {
   const sni = String(tlsValue(instance.tls || {}, "sni", "server_name") || "");
   switch (proxy.type) {
     case "vless": {
+      if (proxy.network === "xhttp") {
+        const transport = instance.transport || {};
+        const extra = transport.xPaddingBytes ? JSON.stringify({ xPaddingBytes: String(transport.xPaddingBytes) }) : "";
+        const xhttpValues = { encryption: proxy.encryption || "none", type: "xhttp", security: "reality", sni, flow: proxy.flow, pbk: tlsValue(instance.tls, "publicKey", "public_key") || "", sid: tlsValue(instance.tls, "shortId", "short_id") || "", fp: proxy["client-fingerprint"], path: proxy["xhttp-opts"].path, mode: proxy["xhttp-opts"].mode, extra };
+        return "vless://" + encodeURIComponent(proxy.uuid) + "@" + server + "?" + query(xhttpValues) + "#" + label;
+      }
       const values = { encryption: "none", type: (instance.listen || {}).transport || "tcp", security };
       if (sni) values.sni = sni;
       if (proxy.flow) values.flow = proxy.flow;
@@ -231,7 +259,7 @@ function yamlProxy(proxy) {
     const value = proxy[key];
     if (value && typeof value === "object" && !Array.isArray(value)) {
       lines.push("  " + key + ":");
-      Object.keys(value).forEach((child) => lines.push("    " + quoteYaml(child) + ": " + quoteYaml(value[child])));
+      Object.keys(value).forEach((child) => lines.push("    " + quoteYaml(child) + ": " + (typeof value[child] === "boolean" ? String(value[child]) : quoteYaml(value[child]))));
     } else if (Array.isArray(value)) lines.push("  " + key + ": [" + value.map(quoteYaml).join(", ") + "]");
     else if (typeof value === "boolean" || typeof value === "number") lines.push("  " + key + ": " + String(value));
     else lines.push("  " + key + ": " + quoteYaml(value));
@@ -253,7 +281,9 @@ function mihomo(proxies, providerOnly) {
   return output.join("\n") + "\n";
 }
 
-function singbox(proxies, full) {
+function singbox(allProxies, full) {
+  // Official sing-box has no XHTTP transport or VLESS Encryption; such nodes are skipped instead of emitting a broken outbound.
+  const proxies = allProxies.filter((proxy) => proxy.network !== "xhttp");
   const outbounds = proxies.map((proxy) => {
     const item = { type: proxy.type === "ss" ? "shadowsocks" : proxy.type, tag: proxy.name, server: proxy.server, server_port: proxy.port };
     if (proxy.uuid) item.uuid = proxy.uuid;
@@ -472,7 +502,7 @@ function loonLine(proxy) {
 
 function loon(proxies) {
   const supported = new Set(["vless", "trojan", "anytls", "vmess", "ss", "hysteria2"]);
-  const included = proxies.filter((proxy) => supported.has(proxy.type));
+  const included = proxies.filter((proxy) => supported.has(proxy.type) && proxy.network !== "xhttp");
   const lines = included.map(loonLine).filter(Boolean);
   const names = included.map(clientName);
   const group = "KNS = select, " + (names.length ? names.join(", ") + ", " : "") + "DIRECT";
@@ -502,7 +532,7 @@ function surgeLine(proxy, advancedHysteria2) {
 
 function surge(proxies, advancedHysteria2) {
   const supported = new Set(["trojan", "vmess", "ss", "hysteria2"]);
-  const included = proxies.filter((proxy) => supported.has(proxy.type));
+  const included = proxies.filter((proxy) => supported.has(proxy.type) && proxy.network !== "xhttp");
   const lines = included.map((proxy) => surgeLine(proxy, advancedHysteria2)).filter(Boolean);
   const names = included.map(clientName);
   const group = "KNS = select, " + (names.length ? names.join(", ") + ", " : "") + "DIRECT";
@@ -534,7 +564,7 @@ function quanxLine(proxy) {
 
 function quanx(proxies) {
   const supported = new Set(["vless", "trojan", "vmess", "ss"]);
-  const included = proxies.filter((proxy) => supported.has(proxy.type));
+  const included = proxies.filter((proxy) => supported.has(proxy.type) && proxy.network !== "xhttp");
   const lines = included.map(quanxLine).filter(Boolean);
   const names = included.map(clientName);
   const body = ["[server_local]", ...lines, "", "[policy]", "static=KNS, " + (names.length ? names.join(", ") + ", " : "") + "direct", "", "[filter_local]", "final, KNS", ""].join("\n");
@@ -581,16 +611,25 @@ function renderSubscription(prepared, format) {
     case "uri": return { body: uris.join("\n") + (uris.length ? "\n" : ""), contentType: "text/plain; charset=utf-8", successCount: uris.length, skippedCount };
     case "mihomo-full": return { body: mihomo(proxies, false), contentType: "application/yaml; charset=utf-8", successCount: proxies.length, skippedCount };
     case "mihomo-provider": return { body: mihomo(proxies, true), contentType: "application/yaml; charset=utf-8", successCount: proxies.length, skippedCount };
-    case "singbox-outbounds": return { body: JSON.stringify(singbox(proxies, false), null, 2) + "\n", contentType: "application/json; charset=utf-8", successCount: proxies.length, skippedCount };
-    case "singbox-full": return { body: JSON.stringify(singbox(proxies, true), null, 2) + "\n", contentType: "application/json; charset=utf-8", successCount: proxies.length, skippedCount };
+    case "singbox-outbounds":
+    case "singbox-full": {
+      const usable = proxies.filter((proxy) => proxy.network !== "xhttp");
+      return { body: JSON.stringify(singbox(proxies, format === "singbox-full"), null, 2) + "\n", contentType: "application/json; charset=utf-8", successCount: usable.length, skippedCount: skippedCount + proxies.length - usable.length };
+    }
     case "loon": return clientResult(loon(proxies));
     case "surge": return clientResult(surge(proxies, true));
     case "surfboard": return clientResult(surge(proxies, false));
     case "quanx": return clientResult(quanx(proxies));
     case "quan": return clientResult(quan(proxies));
     case "stash":
-    case "mellow": return { body: mihomo(proxies, false), contentType: "application/yaml; charset=utf-8", successCount: proxies.length, skippedCount };
-    case "shadowrocket":
+    case "mellow": {
+      const usable = proxies.filter((proxy) => proxy.network !== "xhttp");
+      return { body: mihomo(usable, false), contentType: "application/yaml; charset=utf-8", successCount: usable.length, skippedCount: skippedCount + proxies.length - usable.length };
+    }
+    case "shadowrocket": {
+      const usable = uris.filter((uri) => !/[?&]type=xhttp(?:[&#]|$)/.test(uri));
+      return clientResult(Object.assign(base64UriList(usable), { skipped: uris.length - usable.length }));
+    }
     case "v2rayn":
     case "v2rayng": return clientResult(base64UriList(uris));
     case "ss": return clientResult(uriByScheme(uris, "ss", proxies.length));

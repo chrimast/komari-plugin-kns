@@ -2,6 +2,14 @@
 
 This file records public releases. Private development history before the first public release is intentionally not included.
 
+## [1.4.0] - 2026-12-07
+
+- Add the `VLESS XHTTP Reality` protocol, served by a new Xray runtime (`onebox-xray`) next to the shared sing-box runtime. Options: XHTTP mode, path, padding bytes, VLESS Encryption (`native`, `xorpub`, `random`, `none`) and its authentication (`x25519`, `mlkem768`). Flow defaults to `xtls-rprx-vision`.
+- Pin OneBox `1.0.13` (adapter `1.9.0`) from `chrimast/onebox` commit `e09309c` with SHA-256 `a315c0e5e860df7d9ce3464d7330a2a29a5f207443405b12e9ba84bba4e5b570`.
+- Validate callbacks per runtime engine: wrong engine, XHTTP transport, padding and encryption strings are rejected. Reconfiguring cannot move an instance between runtimes.
+- Subscriptions: URI (`type=xhttp&mode&path&extra&encryption`), V2RayN/V2RayNG and Mihomo/Stash carry the node. sing-box, Loon, Quantumult X, Surge/Surfboard and Shadowrocket skip it because they cannot represent XHTTP with VLESS Encryption, and the skipped count is reported.
+- Xray nodes cannot be imported or claimed yet.
+
 ## [1.3.5] - 2026-11-20
 
 - Automatically run an installation preflight when an authorized online machine is selected; preserve protocol settings while the read-only check runs.

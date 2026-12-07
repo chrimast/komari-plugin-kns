@@ -13,10 +13,10 @@ const PLUGIN_VERSION = require("../komari-plugin.json").version;
 const API = "/api/kns";
 const LEGACY_API = "/api/onebox-bridge";
 const SOURCE_URL = "https://github.com/liuarui/komari-plugin-kns/tree/v" + PLUGIN_VERSION;
-const INSTALLER_URL = "https://raw.githubusercontent.com/liuarui/onebox/v1.0.11/install.sh";
-const INSTALLER_SHA256 = "e0eb2f7a9b60fa508aa4fc07fa0b4eb36c72363340b3662f4f962777faaab67a";
-const ONEBOX_SCRIPT_VERSION = "1.0.11";
-const ONEBOX_ADAPTER_VERSION = "1.8.0";
+const INSTALLER_URL = "https://raw.githubusercontent.com/chrimast/onebox/e09309c2bc38108e51496cef13c418e8b3f51640/install.sh";
+const INSTALLER_SHA256 = "a315c0e5e860df7d9ce3464d7330a2a29a5f207443405b12e9ba84bba4e5b570";
+const ONEBOX_SCRIPT_VERSION = "1.0.13";
+const ONEBOX_ADAPTER_VERSION = "1.9.0";
 const SUBSCRIPTION_RULES_VERSION = "kns-subscription-v6";
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 const ID_RE = /^[A-Za-z0-9][A-Za-z0-9_-]{0,63}$/;
@@ -28,7 +28,15 @@ const PROTOCOLS = {
   hysteria2: { transport: "udp", security: "tls" },
   tuic: { transport: "udp", security: "tls" },
   anytls: { transport: "tcp", security: "tls" },
+  "vless-xhttp": { transport: "tcp", security: "reality" },
 };
+const RUNTIME_ENGINES = { "onebox-main": "sing-box", "onebox-xray": "xray" };
+const ONEBOX_ENGINES = new Set(["sing-box", "xray"]);
+const XHTTP_MODES = ["auto", "packet-up", "stream-up", "stream-one"];
+const XHTTP_OPTION_KEYS = ["xhttpPath", "xhttpMode", "paddingBytes", "encryption", "encryptionAuth"];
+function runtimeIdForProtocol(protocol) { return protocol === "vless-xhttp" ? "onebox-xray" : "onebox-main"; }
+function runtimeEngineFor(runtimeId) { return RUNTIME_ENGINES[runtimeId || "onebox-main"] || "sing-box"; }
+function isOneboxRuntimeId(runtimeId) { return Object.prototype.hasOwnProperty.call(RUNTIME_ENGINES, runtimeId || "onebox-main"); }
 const FORMATS = new Set(["uri", "mihomo-full", "mihomo-provider", "singbox-full", "singbox-outbounds", "loon", "surge", "surfboard", "quanx", "quan", "shadowrocket", "stash", "mellow", "v2rayn", "v2rayng", "ss", "sssub", "ssd", "trojan", "vless", "hysteria2"]);
 const CONVERTER_TARGETS = new Set(["clash", "clashr", "surge", "quan", "quanx", "loon", "surfboard", "stash", "mellow", "singbox", "ss", "ssd", "ssr", "sssub", "v2ray", "v2rayn", "v2rayng", "shadowrocket", "trojan", "vless", "hysteria2", "mixed"]);
 const CONVERTER_RULE_PRESETS = Object.freeze({
@@ -778,7 +786,7 @@ function normalizeDefaultNode(body, current) {
   return { protocol, listenPort, listenAddress, sniMode: "preferred", version: Math.max(1, Number(existing.version) || 1), updatedAt: existing.updatedAt || "" };
 }
 
-const NODE_PROTOCOL_LABELS = { vless: "VLESS", hysteria2: "Hysteria2", trojan: "Trojan", vmess: "VMess", shadowsocks: "Shadowsocks", tuic: "TUIC", anytls: "AnyTLS" };
+const NODE_PROTOCOL_LABELS = { vless: "VLESS", hysteria2: "Hysteria2", trojan: "Trojan", vmess: "VMess", shadowsocks: "Shadowsocks", tuic: "TUIC", anytls: "AnyTLS", "vless-xhttp": "VLESS XHTTP Reality" };
 
 function countryFlag(countryCode) {
   const code = String(countryCode || "").trim().toUpperCase();
@@ -940,7 +948,7 @@ async function startAutoProvision(machineUuid) {
     machine.autoProvision = Object.assign({}, machine.autoProvision, { state: "succeeded", instanceId, updatedAt: now(), message: "默认节点已存在。" });
     save(state); return;
   }
-  const conflictingJob = state.jobs.find((job) => job.machineUuid === machine.uuid && job.runtimeId === "onebox-main" && ["authorized", "dispatched", "running", "verifying"].includes(job.state));
+  const conflictingJob = state.jobs.find((job) => job.machineUuid === machine.uuid && isOneboxRuntimeId(job.runtimeId) && ["authorized", "dispatched", "running", "verifying"].includes(job.state));
   if (conflictingJob || unconfirmedDispatch(state, machine.uuid)) return;
 
   const validated = validateProtocolSettings({ protocol: template.protocol, listenPort: template.listenPort, listenAddress: template.listenAddress, options: { security: "reality" } });
@@ -1164,12 +1172,12 @@ function validateProtocolSettings(body) {
   const port = Number(body.listenPort || body.port);
   if (!Number.isInteger(port) || port < 1 || port > 65535) fail("invalid_port", "监听端口必须在 1–65535 之间。", 400);
   const options = body.options && typeof body.options === "object" ? body.options : {};
-  const allowedOptions = new Set(["security", "sni", "method", "alpn", "allowInsecure", "flow", "fingerprint", "spiderX", "handshakeServer", "handshakePort", "upMbps", "downMbps", "obfs", "obfsPassword", "alterId", "cipher", "congestionControl", "udpRelayMode"]);
+  const allowedOptions = new Set(["security", "sni", "method", "alpn", "allowInsecure", "flow", "fingerprint", "spiderX", "handshakeServer", "handshakePort", "upMbps", "downMbps", "obfs", "obfsPassword", "alterId", "cipher", "congestionControl", "udpRelayMode", ...XHTTP_OPTION_KEYS]);
   if (Object.keys(options).some((key) => !allowedOptions.has(key))) fail("invalid_options", "存在 OneBox 不支持的选项。", 400);
   const sni = options.sni ? validHostname(options.sni) : "";
   if (options.sni && !sni) fail("invalid_sni", "SNI 必须是域名。", 400);
   if (["trojan", "vmess", "hysteria2", "tuic", "anytls"].includes(protocol) && !sni) fail("sni_required", "该协议需要配置 TLS SNI。", 400);
-  if (protocol === "vless" && options.security !== "reality") fail("security_required", "当前 OneBox 适配器要求 VLESS 使用 Reality。", 400);
+  if (["vless", "vless-xhttp"].includes(protocol) && options.security !== "reality") fail("security_required", "当前 OneBox 适配器要求 VLESS 使用 Reality。", 400);
   if (protocol === "shadowsocks" && options.method && !["aes-128-gcm", "aes-256-gcm", "chacha20-ietf-poly1305", "2022-blake3-aes-128-gcm", "2022-blake3-aes-256-gcm", "2022-blake3-chacha20-poly1305"].includes(String(options.method))) fail("invalid_method", "Shadowsocks 加密方法不受当前 OneBox 适配器支持。", 400);
   if (protocol === "shadowsocks" && !options.method) fail("method_required", "Shadowsocks 需要指定加密方法。", 400);
   if (options.alpn != null) {
@@ -1191,6 +1199,18 @@ function validateProtocolSettings(body) {
   if (options.cipher != null && !["auto", "aes-128-gcm", "chacha20-poly1305", "zero", "none"].includes(String(options.cipher))) fail("invalid_cipher", "VMess cipher 不受支持。", 400);
   if (options.congestionControl != null && !["bbr", "cubic", "new_reno"].includes(String(options.congestionControl))) fail("invalid_congestion", "TUIC congestionControl 不受支持。", 400);
   if (options.udpRelayMode != null && !["native", "quic"].includes(String(options.udpRelayMode))) fail("invalid_udp_relay", "TUIC udpRelayMode 不受支持。", 400);
+  if (protocol === "vless-xhttp") {
+    for (const keyName of XHTTP_OPTION_KEYS) if (options[keyName] != null && typeof options[keyName] !== "string") fail("invalid_" + keyName, keyName + " 必须是字符串。", 400);
+    if (options.xhttpMode != null && !XHTTP_MODES.includes(options.xhttpMode)) fail("invalid_xhttp_mode", "XHTTP 模式只支持 auto、packet-up、stream-up 或 stream-one。", 400);
+    if (options.xhttpPath != null && !/^\/[A-Za-z0-9._~\/-]{0,126}$/.test(options.xhttpPath)) fail("invalid_xhttp_path", "XHTTP 路径必须以 / 开头，且只含字母、数字、. _ ~ / -。", 400);
+    if (options.paddingBytes != null && options.paddingBytes !== "off") {
+      const match = /^(\d{1,5})(?:-(\d{1,5}))?$/.exec(options.paddingBytes);
+      if (!match || (match[2] != null && Number(match[1]) > Number(match[2]))) fail("invalid_padding_bytes", "paddingBytes 必须为 N、MIN-MAX 或 off，且最小值不能大于最大值。", 400);
+    }
+    if (options.encryption != null && !["none", "native", "xorpub", "random"].includes(options.encryption)) fail("invalid_encryption", "encryption 只支持 none、native、xorpub 或 random。", 400);
+    if (options.encryptionAuth != null && !["x25519", "mlkem768"].includes(options.encryptionAuth)) fail("invalid_encryption_auth", "encryptionAuth 只支持 x25519 或 mlkem768。", 400);
+    if (options.encryption === "none" && options.encryptionAuth != null) fail("invalid_encryption_auth", "encryption=none 时不能指定 encryptionAuth。", 400);
+  } else if (XHTTP_OPTION_KEYS.some((keyName) => options[keyName] != null)) fail("invalid_options", "xhttp 与 encryption 选项仅适用于 VLESS XHTTP Reality。", 400);
   const listenAddress = String(body.listenAddress || "::");
   if (!["::", "0.0.0.0", "127.0.0.1", "::1"].includes(listenAddress)) fail("invalid_listen_address", "监听地址只允许 ::、0.0.0.0、127.0.0.1 或 ::1。", 400);
   return { protocol, port, transport: definition.transport, options: Object.assign({}, options, { sni }), listenAddress };
@@ -1283,7 +1303,7 @@ function makeRemoteCommand(state, job, instance) {
     jobId: job.id,
     machineUuid: job.machineUuid,
     action: remoteAction,
-    runtime: { engine: "sing-box", id: job.runtimeId || (instance && instance.runtimeId) || "onebox-main" },
+    runtime: (() => { const id = job.runtimeId || (instance && instance.runtimeId) || "onebox-main"; return { engine: runtimeEngineFor(id), id }; })(),
     instance: runtimeUpgrade ? null : {
       id: instance.id,
       protocol: instance.protocol,
@@ -1449,7 +1469,9 @@ function validateRuntimeStatus(value) {
   if (scriptVersion.length > 32 || (scriptSha256 && !/^[0-9a-f]{64}$/.test(scriptSha256))) return null;
   if (singBoxVersion !== "unknown" && !/^\d+\.\d+\.\d+(?:[.-][A-Za-z0-9.-]+)?$/.test(singBoxVersion)) return null;
   if (!["active", "inactive", "unknown"].includes(serviceState)) return null;
-  return { adapterVersion: ONEBOX_ADAPTER_VERSION, oneboxScriptVersion: scriptVersion || "unknown", oneboxScriptSha256: scriptSha256, singBoxVersion, serviceState };
+  const xray = Array.isArray(value.runtimes) ? value.runtimes.find((item) => item && item.engine === "xray" && item.id === "onebox-xray") : null;
+  const xrayVersion = xray && /^\d+\.\d+\.\d+$/.test(String(xray.xrayVersion || "")) ? String(xray.xrayVersion) : "";
+  return { adapterVersion: ONEBOX_ADAPTER_VERSION, oneboxScriptVersion: scriptVersion || "unknown", oneboxScriptSha256: scriptSha256, singBoxVersion, serviceState, xrayVersion };
 }
 
 function validateRuntimeCallback(job, body) {
@@ -1484,17 +1506,28 @@ function runtimeUpgradeWasApplied(job, status) {
 function validateDiscovery(job, result) {
   if (!result || result.schema !== 1 || result.adapterVersion !== ONEBOX_ADAPTER_VERSION || !result.runtime || result.runtime.engine !== "sing-box" || result.runtime.id !== "onebox-main" || !Array.isArray(result.instances) || result.instances.length > 500) return null;
   const allowedTransports = new Set(["tcp", "udp", "tcp+udp", "ws"]);
-  return result.instances.slice(0, 200).filter((node) => node && typeof node.tag === "string" && node.tag.length > 0 && node.tag.length <= 128 && node.listen && Number.isInteger(Number(node.listen.port)) && Number(node.listen.port) >= 0 && Number(node.listen.port) <= 65535 && typeof node.protocol === "string").map((node) => ({
+  const singBoxNodes = result.instances.slice(0, 200).filter((node) => node && typeof node.tag === "string" && node.tag.length > 0 && node.tag.length <= 128 && node.listen && Number.isInteger(Number(node.listen.port)) && Number(node.listen.port) >= 0 && Number(node.listen.port) <= 65535 && typeof node.protocol === "string").map((node) => ({
     tag: safeText(node.tag, 128), protocol: safeText(node.protocol, 32),
     listen: { port: Number(node.listen.port), address: safeText(node.listen.address || "", 64), transport: allowedTransports.has(node.listen.transport) ? node.listen.transport : "unknown" },
     managed: node.managed === true, importable: node.importable === true,
     options: { security: safeText(node.options && node.options.security || "", 32), sni: safeText(node.options && node.options.sni || "", 253), method: safeText(node.options && node.options.method || "", 64) },
     reason: safeText(node.reason || "", 64),
   }));
+  const xrayRuntime = Array.isArray(result.runtimes) ? result.runtimes.find((item) => item && item.runtime && item.runtime.engine === "xray" && item.runtime.id === "onebox-xray") : null;
+  const xrayNodes = xrayRuntime && Array.isArray(xrayRuntime.instances) ? xrayRuntime.instances.slice(0, 100).filter((node) => node && typeof node.tag === "string" && node.tag.length > 0 && node.tag.length <= 128 && node.listen && Number.isInteger(Number(node.listen.port)) && Number(node.listen.port) >= 0 && Number(node.listen.port) <= 65535 && typeof node.protocol === "string").map((node) => ({
+    tag: safeText(node.tag, 128), protocol: safeText(node.protocol, 32),
+    listen: { port: Number(node.listen.port), address: safeText(node.listen.address || "", 64), transport: "tcp" },
+    managed: node.managed === true, importable: false,
+    options: { security: safeText(node.options && node.options.security || "", 32), sni: safeText(node.options && node.options.sni || "", 253), method: "" },
+    reason: safeText(node.reason || "unsupported_runtime", 64),
+  })) : [];
+  return singBoxNodes.concat(xrayNodes);
 }
 
 function checkRemoteStatus(job, status) {
-  if (!status || status.schema !== 1 || !status.runtime || status.runtime.engine !== "sing-box") return false;
+  if (!status || status.schema !== 1 || !status.runtime || !ONEBOX_ENGINES.has(status.runtime.engine)) return false;
+  // A removed instance has no manifest, so its status cannot name the engine; every other state must match the job runtime.
+  if (job.action !== "uninstall" && status.runtime.engine !== runtimeEngineFor(job.runtimeId)) return false;
   if (job.action === "uninstall") {
     const missing = Array.isArray(status.instances) && status.instances.find((item) => item.id === job.instanceId);
     return !!missing && missing.installed === false;
@@ -1506,29 +1539,39 @@ function checkRemoteStatus(job, status) {
 }
 
 function validateCallbackInstance(job, body) {
-  if (!body || body.schema !== 1 || body.status !== "succeeded" || !body.runtime || body.runtime.engine !== "sing-box" || !Array.isArray(body.instances) || body.artifactVersion !== ONEBOX_ADAPTER_VERSION) fail("invalid_callback", "回调结构、适配器版本或状态不符合 KNS schema 1。", 400);
-  if (body.jobId !== job.id || body.machineUuid !== job.machineUuid || body.runtime.id !== "onebox-main") fail("callback_mismatch", "回调与任务目标不匹配。", 400);
+  if (!body || body.schema !== 1 || body.status !== "succeeded" || !body.runtime || body.runtime.engine !== runtimeEngineFor(job.runtimeId) || !Array.isArray(body.instances) || body.artifactVersion !== ONEBOX_ADAPTER_VERSION) fail("invalid_callback", "回调结构、适配器版本或状态不符合 KNS schema 1。", 400);
+  if (body.jobId !== job.id || body.machineUuid !== job.machineUuid || body.runtime.id !== (job.runtimeId || "onebox-main")) fail("callback_mismatch", "回调与任务目标不匹配。", 400);
   if (job.action === "uninstall") {
     if (body.instances.length !== 0) fail("invalid_callback", "卸载回调必须返回空实例数组。", 400);
     return null;
   }
   if (body.instances.length !== 1) fail("invalid_callback", "当前任务必须恰好返回一个实例。", 400);
-  const node = body.instances[0];
+  const node = body.instances[0] && typeof body.instances[0] === "object" ? Object.assign({}, body.instances[0]) : body.instances[0];
   if (!node || node.id !== job.instanceId || node.protocol !== job.protocol || !node.listen || Number(node.listen.port) !== job.listenPort || node.listen.transport !== job.listenTransport) fail("invalid_callback", "回调实例与待处理任务不匹配。", 400);
   const credential = node.credential;
   if (!credential || typeof credential !== "object" || Array.isArray(credential)) fail("invalid_callback", "回调缺少协议凭据。", 400);
   const secretString = (value) => typeof value === "string" && value.length > 0 && value.length <= 4096;
-  if (["vless", "vmess"].includes(node.protocol) && (credential.type !== "uuid" || !UUID_RE.test(String(credential.value || "")))) fail("invalid_callback", "回调 UUID 凭据无效。", 400);
+  if (["vless", "vless-xhttp", "vmess"].includes(node.protocol) && (credential.type !== "uuid" || !UUID_RE.test(String(credential.value || "")))) fail("invalid_callback", "回调 UUID 凭据无效。", 400);
   if (["trojan", "hysteria2", "anytls"].includes(node.protocol) && (credential.type !== "password" || !secretString(credential.value))) fail("invalid_callback", "回调密码凭据无效。", 400);
   if (node.protocol === "shadowsocks" && (credential.type !== "shadowsocks" || !secretString(credential.value) || !["aes-128-gcm", "aes-256-gcm", "chacha20-ietf-poly1305", "2022-blake3-aes-128-gcm", "2022-blake3-aes-256-gcm", "2022-blake3-chacha20-poly1305"].includes(String(credential.method || "")))) fail("invalid_callback", "回调 Shadowsocks 凭据无效。", 400);
   if (node.protocol === "tuic" && (credential.type !== "uuid_password" || !UUID_RE.test(String(credential.uuid || "")) || !secretString(credential.password))) fail("invalid_callback", "回调 TUIC 凭据无效。", 400);
   if (node.protocol !== "shadowsocks") {
     const tls = node.tls || {};
-    const expectedSecurity = node.protocol === "vless" ? "reality" : "tls";
+    const expectedSecurity = ["vless", "vless-xhttp"].includes(node.protocol) ? "reality" : "tls";
     if (tls.security !== expectedSecurity || !validHostname(tls.sni)) fail("invalid_callback", "回调 TLS 安全参数或 SNI 无效。", 400);
-    if (node.protocol === "vless" && (!secretString(tls.publicKey) || !secretString(tls.shortId))) fail("invalid_callback", "回调 Reality 公钥或 Short ID 缺失。", 400);
+    if (["vless", "vless-xhttp"].includes(node.protocol) && (!secretString(tls.publicKey) || !secretString(tls.shortId))) fail("invalid_callback", "回调 Reality 公钥或 Short ID 缺失。", 400);
     if (tls.alpn != null && (!Array.isArray(tls.alpn) || tls.alpn.length > 8 || !tls.alpn.every((item) => typeof item === "string" && /^[A-Za-z0-9._/-]{1,32}$/.test(item)))) fail("invalid_callback", "回调 ALPN 列表无效。", 400);
     if (tls.allowInsecure != null && typeof tls.allowInsecure !== "boolean") fail("invalid_callback", "回调 allowInsecure 必须是布尔值。", 400);
+  }
+  if (node.protocol === "vless-xhttp") {
+    const transport = node.transport && typeof node.transport === "object" ? node.transport : {};
+    const encryption = node.encryption;
+    if (transport.type !== "xhttp" || !/^\/[A-Za-z0-9._~\/-]{0,126}$/.test(String(transport.path || "")) || !XHTTP_MODES.includes(transport.mode)) fail("invalid_callback", "回调 XHTTP 传输参数无效。", 400);
+    if (transport.xPaddingBytes != null && !/^\d{1,5}(?:-\d{1,5})?$/.test(String(transport.xPaddingBytes))) fail("invalid_callback", "回调 XHTTP padding 无效。", 400);
+    if (typeof encryption !== "string" || encryption.length > 4096 || !(encryption === "none" || /^mlkem768x25519plus\.(?:native|xorpub|random)\.(?:0rtt|1rtt)\.[A-Za-z0-9_.-]{20,}$/.test(encryption))) fail("invalid_callback", "回调 VLESS Encryption 无效。", 400);
+    node.transport = { type: "xhttp", path: transport.path, mode: transport.mode, ...(transport.xPaddingBytes != null && transport.xPaddingBytes !== "" ? { xPaddingBytes: String(transport.xPaddingBytes) } : {}) };
+    node.credential = Object.assign({}, credential, { encryption });
+    delete node.encryption;
   }
   if (job.action === "machine.import") {
     const expectedTag = "kns-" + job.instanceId;
@@ -1610,10 +1653,11 @@ function ensureInstance(state, job, callbackInstance) {
     tags: Array.isArray(job.tags) ? job.tags : existing && existing.tags || [],
     protocol: callbackInstance.protocol,
     runtimeId: job.runtimeId || "onebox-main",
-    runtimeEngine: "sing-box",
+    runtimeEngine: runtimeEngineFor(job.runtimeId),
     listen: { port: callbackInstance.listen.port, transport: callbackInstance.listen.transport, address: job.listenAddress || "::" },
     options: job.options || {},
     tls: callbackInstance.tls || {},
+    ...(callbackInstance.transport ? { transport: callbackInstance.transport } : {}),
     credential,
     resources: callbackInstance.resources,
     endpoint,
@@ -1640,7 +1684,7 @@ function ensureInstance(state, job, callbackInstance) {
     if (existing.remoteStatus && existing.remoteStatus.installed === false) delete existing.remoteStatus;
   } else state.instances.push(record);
   state.runtimes = state.runtimes.filter((runtime) => !(runtime.machineUuid === job.machineUuid && runtime.id === record.runtimeId));
-  state.runtimes.push({ machineUuid: job.machineUuid, id: record.runtimeId, engine: "sing-box", state: "shared", updatedAt: now(), references: state.instances.filter((item) => item.machineUuid === job.machineUuid && !item.deletedAt).length });
+  state.runtimes.push({ machineUuid: job.machineUuid, id: record.runtimeId, engine: runtimeEngineFor(record.runtimeId), state: "shared", updatedAt: now(), references: state.instances.filter((item) => item.machineUuid === job.machineUuid && (item.runtimeId || "onebox-main") === record.runtimeId && !item.deletedAt).length });
 }
 
 async function pollPendingJobs() {
@@ -1796,7 +1840,7 @@ async function pollPendingJobs() {
       }
         if (job.action === "instance.status") {
           const instance = state.instances.find((item) => item.id === job.instanceId && item.machineUuid === job.machineUuid);
-          if (!status || !instance || !status.runtime || status.runtime.engine !== "sing-box") {
+          if (!status || !instance || !status.runtime || !ONEBOX_ENGINES.has(status.runtime.engine)) {
             job.state = "needs_reconcile"; job.updatedAt = now(); job.message = "远端状态结果无法与登记实例匹配。"; changed = true; continue;
           }
           if (status.instance && status.instance.id === job.instanceId) {
@@ -1872,7 +1916,7 @@ function createJob(state, req, action, machine, spec, existingInstance) {
   const instance = existingInstance || {
     id: spec.id || randomId("kns"), machineUuid: machine.uuid, name: safeText(spec.name || machine.name + " " + spec.protocol, 80),
     tags: Array.isArray(spec.tags) ? spec.tags.map((tag) => safeText(tag, 32)).filter(Boolean) : [], protocol: spec.protocol,
-    runtimeId: "onebox-main", listen: { port: spec.port, address: spec.listenAddress, transport: spec.transport }, options: spec.options,
+    runtimeId: runtimeIdForProtocol(spec.protocol), listen: { port: spec.port, address: spec.listenAddress, transport: spec.transport }, options: spec.options,
   };
   const idempotencyKey = safeText(spec.idempotencyKey || randomId("idem"), 256);
   const job = {
@@ -2255,7 +2299,7 @@ async function handleAction(req, res) {
     requireConfirmedDispatch(state, machine.uuid);
     if (machine.online !== true) fail("machine_offline", "探针当前不在线，无法重试。", 409);
     requirePolicy(machine);
-    if (state.jobs.some((job) => job.machineUuid === machine.uuid && job.runtimeId === "onebox-main" && ["authorized", "dispatched", "running", "verifying"].includes(job.state))) fail("runtime_busy", "该探针的共享 OneBox Runtime 仍有未完成任务。", 409);
+    if (state.jobs.some((job) => job.machineUuid === machine.uuid && isOneboxRuntimeId(job.runtimeId) && ["authorized", "dispatched", "running", "verifying"].includes(job.state))) fail("runtime_busy", "该探针的共享 OneBox Runtime 仍有未完成任务。", 409);
     const priorSpec = failed.retrySpec;
     const existingInstance = state.instances.find((instance) => instance.id === failed.instanceId && instance.machineUuid === machine.uuid && !instance.deletedAt);
     if (failed.action !== "install" && !existingInstance) fail("instance_not_found", "目标实例已不存在，不能重试原任务。", 409);
@@ -2335,12 +2379,12 @@ async function handleAction(req, res) {
           continue;
         }
         requireConfirmedDispatch(state, machineUuid);
-        if (state.jobs.some((job) => job.machineUuid === machineUuid && job.runtimeId === "onebox-main" && ["authorized", "dispatched", "running", "verifying"].includes(job.state))) fail("runtime_busy", "该探针的共享 OneBox Runtime 仍有未完成任务。", 409);
+        if (state.jobs.some((job) => job.machineUuid === machineUuid && isOneboxRuntimeId(job.runtimeId) && ["authorized", "dispatched", "running", "verifying"].includes(job.state))) fail("runtime_busy", "该探针的共享 OneBox Runtime 仍有未完成任务。", 409);
         const instanceId = randomId("kns");
         if (portConflicts(state, machineUuid, validated.port, validated.transport, instanceId, validated.listenAddress)) fail("port_conflict", "该机器已有节点占用相同监听地址、端口和传输类型。", 409);
         const nat = externalPort ? { externalPort } : null;
         const instanceName = safeText(String(body.name || "").trim() || resolvedNames.get(machineUuid) || await automaticInstanceName(machine, validated.protocol, externalPort || validated.port, validated.options, body.endpointHost), 80);
-        const instance = { id: instanceId, machineUuid, runtimeId: "onebox-main", name: instanceName, tags, protocol: validated.protocol, listen: { port: validated.port, transport: validated.transport, address: validated.listenAddress }, options: validated.options, endpointOverride, nat };
+        const instance = { id: instanceId, machineUuid, runtimeId: runtimeIdForProtocol(validated.protocol), name: instanceName, tags, protocol: validated.protocol, listen: { port: validated.port, transport: validated.transport, address: validated.listenAddress }, options: validated.options, endpointOverride, nat };
         if (nat) {
           const publicEndpoint = candidateAddress(machine, state, instance);
           if (!publicEndpoint) fail("nat_endpoint_missing", "配置 NAT 外部端口时，必须提供公网 Endpoint 地址或先同步机器地址。", 409);
@@ -2421,7 +2465,7 @@ async function handleAction(req, res) {
       if (prior.requestHash !== requestHash) fail("idempotency_conflict", "相同 idempotencyKey 已用于其他扫描请求。", 409);
       return json(res, 200, { ok: !["failed", "cancelled"].includes(prior.state), reused: true, job: safeJob(prior) });
     }
-    const conflict = state.jobs.find((item) => item.machineUuid === machine.uuid && item.runtimeId === "onebox-main" && ["authorized", "dispatched", "running", "verifying"].includes(item.state));
+    const conflict = state.jobs.find((item) => item.machineUuid === machine.uuid && isOneboxRuntimeId(item.runtimeId) && ["authorized", "dispatched", "running", "verifying"].includes(item.state));
     if (installPreflight && conflict && conflict.installPreflight) return json(res, 200, { ok: true, reused: true, job: safeJob(conflict) });
     if (conflict) fail("runtime_busy", "该探针已有 OneBox 任务进行中，请等待完成后再扫描。", 409);
     const code = checkTwoFactor(body.twoFactorCode);
@@ -2482,7 +2526,7 @@ async function handleAction(req, res) {
       return json(res, 200, { ok: !["failed", "cancelled"].includes(prior.state), reused: true, job: safeJob(prior) });
     }
     requireConfirmedDispatch(state, machine.uuid);
-    const conflict = state.jobs.find((item) => item.machineUuid === machine.uuid && item.runtimeId === "onebox-main" && ["authorized", "dispatched", "running", "verifying"].includes(item.state));
+    const conflict = state.jobs.find((item) => item.machineUuid === machine.uuid && isOneboxRuntimeId(item.runtimeId) && ["authorized", "dispatched", "running", "verifying"].includes(item.state));
     if (conflict) fail("runtime_busy", "该探针已有 OneBox 任务进行中，请等待完成后再导入。", 409);
     const address = ["::", "0.0.0.0", "127.0.0.1", "::1"].includes(candidate.listen.address) ? candidate.listen.address : "::";
     const instanceName = String(body.name || "").trim() || await automaticInstanceName(machine, candidate.protocol, importEndpoint.port || candidate.listen.port, candidate.options, importEndpoint.host);
@@ -2743,7 +2787,7 @@ async function handleAction(req, res) {
       return json(res, 200, { ok: !["failed", "cancelled"].includes(prior.state), reused: true, job: safeJob(prior) });
     }
     requireConfirmedDispatch(state, machine.uuid);
-    const conflict = state.jobs.find((item) => item.machineUuid === machine.uuid && item.runtimeId === "onebox-main" && ["authorized", "dispatched", "running", "verifying"].includes(item.state));
+    const conflict = state.jobs.find((item) => item.machineUuid === machine.uuid && isOneboxRuntimeId(item.runtimeId) && ["authorized", "dispatched", "running", "verifying"].includes(item.state));
     if (conflict) fail("runtime_busy", "该探针的共享 OneBox Runtime 仍有未完成任务。", 409);
     const spec = { idempotencyKey, requestHash, version, twoFactorCode: body.twoFactorCode };
     const { job, params } = createRuntimeUpgradeJob(state, req, action, machine, spec);
@@ -2779,7 +2823,7 @@ async function handleAction(req, res) {
     if (actionName === "install") {
       const nat = body.externalPort ? { externalPort: validatePort(body.externalPort) } : null;
       const instanceName = String(body.name || "").trim() || await automaticInstanceName(machine, validated.protocol, body.externalPort || validated.port, validated.options, body.endpointHost);
-      instance = { id: proposedId, machineUuid, runtimeId: "onebox-main", name: safeText(instanceName, 80), tags: Array.isArray(body.tags) ? body.tags.map((tag) => safeText(tag, 32)).filter(Boolean) : [], protocol: validated.protocol, listen: { port: validated.port, transport: validated.transport, address: validated.listenAddress }, options: validated.options, endpointOverride: makeEndpointOverride(body.endpointHost, body.endpointPort, !!state.settings.privateSite), nat };
+      instance = { id: proposedId, machineUuid, runtimeId: runtimeIdForProtocol(validated.protocol), name: safeText(instanceName, 80), tags: Array.isArray(body.tags) ? body.tags.map((tag) => safeText(tag, 32)).filter(Boolean) : [], protocol: validated.protocol, listen: { port: validated.port, transport: validated.transport, address: validated.listenAddress }, options: validated.options, endpointOverride: makeEndpointOverride(body.endpointHost, body.endpointPort, !!state.settings.privateSite), nat };
       if (instance.nat) {
         const publicEndpoint = candidateAddress(machine, state, instance);
         if (!publicEndpoint) fail("nat_endpoint_missing", "配置 NAT 外部端口时，必须提供公网 Endpoint 地址或先同步机器地址。", 409);
@@ -2788,6 +2832,7 @@ async function handleAction(req, res) {
         if (natMappingConflicts(state, instance.nat.externalPort, validated.transport, endpointPublicHosts(publicEndpoint), proposedId)) fail("nat_mapping_conflict", "公网 IP、外部端口和 TCP/UDP 传输组合已被另一个 KNS 实例占用。", 409);
       }
     } else if (actionName === "reconfigure") {
+      if (runtimeIdForProtocol(validated.protocol) !== (instance.runtimeId || "onebox-main")) fail("runtime_mismatch", "重配置不能在 sing-box 与 Xray 运行时之间切换协议；请卸载后重新安装。", 409);
       instance = Object.assign({}, instance, { protocol: validated.protocol, listen: { port: validated.port, transport: validated.transport, address: validated.listenAddress }, options: validated.options });
     }
     spec.id = proposedId; spec.port = actionName === "reinstall" ? instance.listen.port : validated.port; spec.listenAddress = actionName === "reinstall" ? instance.listen.address : validated.listenAddress; spec.transport = actionName === "reinstall" ? instance.listen.transport : validated.transport; spec.protocol = instance.protocol; spec.options = instance.options; spec.name = instance.name; spec.tags = instance.tags;
@@ -2824,7 +2869,7 @@ async function handleAction(req, res) {
   requireConfirmedDispatch(state, machineUuid);
   spec.idempotencyKey = suppliedIdempotencyKey;
   spec.requestHash = requestHash;
-  const conflictingJob = state.jobs.find((item) => item.machineUuid === machineUuid && item.runtimeId === "onebox-main" && ["authorized", "dispatched", "running", "verifying"].includes(item.state));
+  const conflictingJob = state.jobs.find((item) => item.machineUuid === machineUuid && isOneboxRuntimeId(item.runtimeId) && ["authorized", "dispatched", "running", "verifying"].includes(item.state));
   if (conflictingJob) fail("runtime_busy", "该机器的共享 OneBox Runtime 仍有未完成配置任务。", 409);
   const { job, instance: jobInstance, params } = createJob(state, req, actionName, machine, spec, instance);
   audit(state, req, "job.authorized", { jobId: job.id, action: actionName, machineUuid, instanceId: job.instanceId, uninstallPreviewVersion: actionName === "uninstall" ? String(body.previewVersion || "") : undefined });
