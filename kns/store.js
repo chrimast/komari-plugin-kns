@@ -21,12 +21,11 @@ function initialState() {
       autoProvisionBaselineUuids: [],
       standardInstanceNamesVersion: 0,
       remoteInstallDefaultApplied: true,
-      defaultNode: { protocol: "vless", listenPort: 443, listenAddress: "::", sniMode: "preferred", version: 1, updatedAt: "" },
+      defaultNode: { protocol: "vless", listenPort: 0, listenAddress: "::", sniMode: "preferred", version: 1, updatedAt: "" },
       publicBaseUrl: "",
       converterUrl: "",
       converterTarget: "clash",
-      oneboxScriptUrl: "https://raw.githubusercontent.com/chrimast/onebox/14cde9e5f2430be58500961b618e22c17d7d9732/install.sh",
-      oneboxScriptSha256: "018335c8e188a6baf91be4b3752ef5daafec94ddc07eab14ffb48b7464fde8e8",
+      oneboxScriptUrl: "https://raw.githubusercontent.com/chrimast/onebox/main/install.sh",
       healthIntervalSeconds: 300,
       addressSyncIntervalSeconds: 60,
       privateSite: false,
@@ -56,7 +55,7 @@ function migrateState(value) {
       // capability opt-in when it is introduced by this schema migration.
       if (typeof settings.autoProvisionNewProbes !== "boolean") settings.autoProvisionNewProbes = false;
       if (!Array.isArray(settings.autoProvisionBaselineUuids)) settings.autoProvisionBaselineUuids = [];
-      if (!settings.defaultNode || typeof settings.defaultNode !== "object") settings.defaultNode = { protocol: "vless", listenPort: 443, listenAddress: "::", sniMode: "preferred", version: 1, updatedAt: "" };
+      if (!settings.defaultNode || typeof settings.defaultNode !== "object") settings.defaultNode = { protocol: "vless", listenPort: 0, listenAddress: "::", sniMode: "preferred", version: 1, updatedAt: "" };
       state = Object.assign({}, state, { schemaVersion: 2, settings });
       continue;
     }

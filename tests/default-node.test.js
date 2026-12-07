@@ -168,3 +168,48 @@ test("an unchanged-looking auto deployment does not touch probes that existed be
     assert.equal(ctx.execParams, null, "baseline probes are never installed automatically");
   });
 });
+
+test("an empty template port means a random high port per probe that avoids ports already in use", async () => {
+  await withPlugin(async ({ post, state, tick, ctx, newUuid }) => {
+    const setup = await post({ action: "setup.complete", publicBaseUrl: "https://monitor.example", defaultNode: { protocol: "vless", options: {} }, autoProvisionNewProbes: true, confirmAutoProvision: true });
+    assert.equal(setup.statusCode, 200, setup.body);
+    assert.equal((await state()).settings.defaultNode.listenPort, 0, "no port in the template stays random");
+    const ports = [];
+    for (let i = 0; i < 3; i += 1) {
+      const uuid = "32" + i + "e4567-e89b-42d3-a456-426614174000";
+      ctx.clients = ctx.clients.concat([{ uuid, name: "n" + i, ipv4: "5.6.7." + (8 + i), os: "linux", arch: "amd64" }]);
+      assert.equal((await post({ action: "machine.sync" })).statusCode, 200);
+      ctx.execParams = null;
+      for (let j = 0; j < 4 && !ctx.execParams; j += 1) await tick();
+      assert.ok(ctx.execParams, "install dispatched for probe " + i);
+      assert.deepEqual(ctx.execParams.clients, [uuid]);
+      const port = decodeRequest(ctx.execParams.command).instance.listenPort;
+      assert.ok(Number.isInteger(port) && port >= 20000 && port <= 59999, "random high port, got " + port);
+      ports.push(port);
+      ctx.execParams = null;
+      // free the single in-flight job slot of this probe so the next one is not blocked
+      for (let j = 0; j < 2; j += 1) await tick();
+    }
+    assert.ok(new Set(ports).size >= 2, "ports differ between probes: " + ports.join(","));
+  });
+});
+
+test("an explicit template port is still used as-is, and 0 or blank is accepted", async () => {
+  await withPlugin(async ({ post, state }) => {
+    const setup = { action: "setup.complete", publicBaseUrl: "https://monitor.example", autoProvisionNewProbes: false };
+    assert.equal((await post({ ...setup, defaultNode: { protocol: "vless", listenPort: 8443 } })).statusCode, 200);
+    assert.equal((await state()).settings.defaultNode.listenPort, 8443);
+    // A missing port keeps the saved one; 0 and "" mean random.
+    assert.equal((await post({ action: "settings.defaults.update", defaultNode: {} })).statusCode, 200);
+    assert.equal((await state()).settings.defaultNode.listenPort, 8443);
+    for (const value of ["", 0]) {
+      assert.equal((await post({ action: "settings.defaults.update", defaultNode: { listenPort: 9443 } })).statusCode, 200);
+      assert.equal((await state()).settings.defaultNode.listenPort, 9443);
+      const res = await post({ action: "settings.defaults.update", defaultNode: { listenPort: value } });
+      assert.equal(res.statusCode, 200, JSON.stringify(value) + res.body);
+      assert.equal((await state()).settings.defaultNode.listenPort, 0, JSON.stringify(value) + " means random");
+    }
+    const bad = await post({ action: "settings.defaults.update", defaultNode: { listenPort: 70000 } });
+    assert.equal(bad.statusCode, 400);
+  });
+});

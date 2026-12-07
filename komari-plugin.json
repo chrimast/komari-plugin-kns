@@ -9,7 +9,7 @@
     "en": "Manage OneBox proxy nodes by machine, install protocols with a three-step wizard, and publish token-protected Mihomo, sing-box, and converted subscriptions."
   },
   "author": "ajax",
-  "version": "1.4.1",
+  "version": "1.4.2",
   "komari": ">=1.4.3",
   "entry": "script.js",
   "permissions": {

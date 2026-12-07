@@ -16,7 +16,7 @@
 | `GET /api/onebox-bridge/subscribe?token=…` | 旧版 token | 迁移订阅的 URI 兼容路由 |
 | `GET /api/onebox-bridge/state` | Admin | 旧版只读状态路由 |
 
-KNS 原生订阅格式为 `uri`、`mihomo-full`、`mihomo-provider`、`singbox-full`、`singbox-outbounds`。GET 只读取已生成的加密快照，不在请求期间构建订阅；响应有 ETag、`Vary: Authorization, Cookie`、`X-Content-Type-Options: nosniff` 和 no-store 缓存控制，并返回快照生成时间、成功数和跳过数。`success` 按输出条目计数（URI 行或配置节点）；`skipped` 按未输出的已发布实例计数。快照尚未生成或来源哈希已过期时返回 `503` 与 `Retry-After: 2`；档案/实例变更会触发生成，另有每 5 分钟兜底刷新。订阅档案含 `uri` 且已显式配置 HTTPS 转换器时，创建/轮换令牌的响应还会生成 SubConverter target 链接：`clash`、`clashr`、`surge`、`quan`、`quanx`、`loon`、`surfboard`、`stash`、`mellow`、`singbox`、`ss`、`ssd`、`ssr`、`sssub`、`v2ray`、`v2rayn`、`v2rayng`、`shadowrocket`、`trojan`、`vless`、`hysteria2`、`mixed`。该白名单已从用户配置的 SubConverter-Extended `/sub` 响应核对；这些是外部转换链接，不是 KNS 原生格式，目标无法表达的协议可能被转换器跳过。[上游 target 说明](https://github.com/tindy2013/subconverter/blob/master/README.md#supported-types)
+KNS 原生订阅格式为 `v2rayn`、`v2rayng`、`singbox-full`、`mihomo-full`、`mihomo-provider`、`shadowrocket`、`stash`、`loon`、`surge`、`uri`；不带 `format` 时默认 `singbox-full`。GET 只读取已生成的加密快照，不在请求期间构建订阅；响应有 ETag、`Vary: Authorization, Cookie`、`X-Content-Type-Options: nosniff` 和 no-store 缓存控制，并返回快照生成时间、成功数和跳过数。`success` 按输出条目计数（URI 行或配置节点）；`skipped` 按未输出的已发布实例计数。快照尚未生成或来源哈希已过期时返回 `503` 与 `Retry-After: 2`；档案/实例变更会触发生成，另有每 5 分钟兜底刷新。订阅档案含 `uri` 且已显式配置 HTTPS 转换器时，创建/轮换令牌的响应还会生成 SubConverter target 链接：`clash`、`surge`、`loon`、`stash`、`singbox`、`v2rayn`、`v2rayng`、`shadowrocket`、`mixed`。该白名单已从用户配置的 SubConverter-Extended `/sub` 响应核对；这些是外部转换链接，不是 KNS 原生格式，目标无法表达的协议可能被转换器跳过。[上游 target 说明](https://github.com/tindy2013/subconverter/blob/master/README.md#supported-types)
 
 ## `POST /admin/action` 动作
 
@@ -35,7 +35,7 @@ KNS 原生订阅格式为 `uri`、`mihomo-full`、`mihomo-provider`、`singbox-f
 | `install.batch` | `machineUuids[]`, `batchId`, 协议配置, `confirm:true`, 可选 `twoFactorCode` | `202` 逐目标返回已受理/阻断/错误与 Job；相同批次 ID 和参数复用原任务，最多 10 台 |
 | `machine.discover` | `machineUuid`, `idempotencyKey` | `202` 单机只读扫描任务；管理页不要求输入 2FA；结果和可纳入节点直接显示在机器卡片中，不含节点凭据 |
 | `machine.install.check` | `machineUuid`, `idempotencyKey` | 安装前只读核查，要求在线、已授权且 Runtime 空闲；返回 `machine.discover` Job，带 `installPreflight:true`。先检查旧变更任务终止证据，再派发只读扫描。无法确认旧任务时返回 `200`、`ok:false` 和失败 Job；成功派发返回 `202`，相同核查正在执行时复用 Job |
-| `runtime.script.update` | `machineUuid`, `confirm:true`, `idempotencyKey`, 可选 `twoFactorCode` | `202` 更新 OneBox 管理脚本；要求在线、已授权、30 分钟内扫描发现 OneBox、配置 HTTPS 回调并且共享 Runtime 空闲。以固定 SHA-256 核验产物，并检查 Agent、一次性回调和远端脚本版本/摘要 |
+| `runtime.script.update` | `machineUuid`, `confirm:true`, `idempotencyKey`, 可选 `twoFactorCode` | `202` 更新 OneBox 管理脚本；要求在线、已授权、30 分钟内扫描发现 OneBox、配置 HTTPS 回调并且共享 Runtime 空闲。从 OneBox `main` 下载最新脚本并校验结构与语法，并检查 Agent、一次性回调和远端脚本版本/摘要 |
 | `runtime.kernel.update` | `machineUuid`, `version:"latest"`, `confirm:true`, `idempotencyKey`, 可选 `twoFactorCode` | `202` 独立升级 sing-box 稳定版内核；影响该机全部 KNS 节点，保持升级前运行/停止状态；以 Agent、一次性回调、内核版本和服务状态双重核验 |
 | `machine.import` | `machineUuid`, `legacyTag`, `confirm:true`, `idempotencyKey`, 可选 `name`, `endpointHost`, `externalPort` | `202` 接管任务；迁移入站 tag 并重载共享 sing-box 服务，通过一次性 HTTPS 回调登记节点和凭据；默认按协议、机器名和公网端口命名 |
 | `settings.update` | `publicBaseUrl`（HTTPS），可选 `converterUrl`（留空关闭或 HTTPS `/sub` URL）, `converterTarget`（见支持列表）, `privateSite` | 更新回调、订阅转换和私有地址设置；HTTP SubConverter 地址拒绝 |
@@ -93,7 +93,7 @@ KNS 原生订阅格式为 `uri`、`mihomo-full`、`mihomo-provider`、`singbox-f
 | `port_conflict`, `invalid_port` | 监听组合不合法或占用 |
 | `invalid_callback`, `callback_mismatch` | OneBox 回调 schema、版本或目标不匹配 |
 | `machine_offline`, `runtime_scan_stale`, `public_url_required` | OneBox 升级前置条件不满足；先恢复在线状态、重新只读扫描或设置 HTTPS 回调地址 |
-| `kernel_upgrade_failed`, `kernel_service_state_changed`, `script_digest_mismatch` | 内核升级未通过回滚/服务状态检查，或固定管理脚本摘要不匹配；查看同机任务并核查 Runtime |
+| `kernel_upgrade_failed`, `kernel_service_state_changed`, `script_digest_mismatch` | 内核升级未通过回滚/服务状态检查，或指定了摘要但与下载的脚本不匹配；查看同机任务并核查 Runtime |
 | `legacy_node_not_importable`, `legacy_node_already_imported`, `discovery_stale`, `legacy_instance_readonly` | 历史节点不受支持、扫描结果过期、节点已导入或该导入节点不允许远端生命周期操作 |
 | `public_url_required`, `invalid_public_url` | 未设置公网 HTTPS 回调基地址 |
 | `master_key_missing`, `secret_decrypt_failed` | 加密密钥缺失/不匹配或凭据损坏 |

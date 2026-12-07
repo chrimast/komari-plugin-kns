@@ -2,6 +2,14 @@
 
 This file records public releases. Private development history before the first public release is intentionally not included.
 
+## [1.4.2] - 2026-12-07
+
+- The OneBox installer is now always fetched from `chrimast/onebox` `main`; the pinned commit and SHA-256 are gone, so a new OneBox release no longer needs a matching KNS release. OneBox script updates take the script just downloaded as the target (OneBox `1.0.16`). Trade-off: whatever is on that branch runs as root on the probes.
+- The default template's listen port can be left empty (or `0`): each new probe then gets its own random high port (20000-59999) that avoids ports already in use there. An explicit port still works, and existing templates keep theirs.
+- Subscription formats trimmed to the common ones: V2RayN, V2RayNG, sing-box full, Clash / Mihomo (full and provider), Shadowrocket, Stash, Loon, Surge and the URI list. Removed: Quantumult, Quantumult X, Surfboard, Mellow, SS, SSSub, SSD, Trojan / VLESS / Hysteria2 URI lists and sing-box outbounds. SubConverter targets were trimmed the same way.
+- New profiles and the first-run profile default to V2RayN, V2RayNG and sing-box full; the default `format` is sing-box full. Saved profiles lose removed formats on load (an empty profile gets the defaults) and a removed SubConverter default target falls back to Clash.
+- Verified on a real Debian 13 probe with OneBox `1.0.16`: install, Xray XHTTP node, import, claim, reconfigure and remote uninstall all worked with working client connections, and the probe was cleaned up afterwards.
+
 ## [1.4.1] - 2026-12-07
 
 - Existing Xray VLESS XHTTP Reality nodes can now be scanned, imported and claimed. A claimed node keeps its UUID, Reality keys, path and VLESS Encryption, is renamed to `kns-<id>`, and its mode, path, padding and encryption are recorded so a later reconfigure starts from the real settings. Multi-user nodes, other transports and nodes without saved keys are listed with the reason they cannot be imported.

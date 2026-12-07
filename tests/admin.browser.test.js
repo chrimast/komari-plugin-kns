@@ -37,7 +37,7 @@ test("machine-centered admin browser acceptance with isolated API fixtures", { s
     const body = route.request().postDataJSON(); sent.push(body);
     if (body.action === "profile.token.show") {
       const subscriptionUrls = { uri: "https://fixture.invalid/sub?token=synthetic-uri", "mihomo-full": "https://fixture.invalid/sub?token=synthetic-mihomo" };
-      await route.fulfill({ status: 201, json: { subscriptionUrls, availableSubscriptionUrls: { ...subscriptionUrls, loon: "https://fixture.invalid/sub?format=loon&token=synthetic-loon", quanx: "https://fixture.invalid/sub?format=quanx&token=synthetic-quanx" } } }); return;
+      await route.fulfill({ status: 201, json: { subscriptionUrls, availableSubscriptionUrls: { ...subscriptionUrls, loon: "https://fixture.invalid/sub?format=loon&token=synthetic-loon", surge: "https://fixture.invalid/sub?format=surge&token=synthetic-quanx" } } }); return;
     }
     const job = { id: "job-" + sent.length, machineUuid: machine.uuid, instanceId: body.instanceId || "new-node", action: body.action, protocol: body.protocol, state: "dispatched", message: "fixture dispatch", batchId: body.batchId };
     state.jobs.unshift(job);

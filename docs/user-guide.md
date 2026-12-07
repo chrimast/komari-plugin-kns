@@ -4,9 +4,9 @@
 
 1. 在 Komari 插件管理器安装 ZIP，并批准 `node`、routes、system RPC 权限。
 2. 打开 KNS 管理页。首次引导允许“稍后配置”并只读浏览；写操作仍被服务端锁住。
-3. 设置 Agent 可访问的 HTTPS Komari 地址，选择并核对默认模板（协议和参数；VLESS XHTTP Reality 使用 Xray，其余使用 sing-box）。自动部署新探针默认关闭；如需启用，需单独勾选 root 安装授权。
+3. 设置 Agent 可访问的 HTTPS Komari 地址，选择并核对默认模板（协议和参数，监听端口留空表示每台探针随机选一个高位端口；VLESS XHTTP Reality 使用 Xray，其余使用 sing-box）。自动部署新探针默认关闭；如需启用，需单独勾选 root 安装授权。
 4. 保存时 KNS 同步探针并记录既有 UUID 基线，不安装基线机器。随后创建默认订阅并显示链接；之后可从首页或订阅页再次查看。同步失败时引导保留填写内容且不标记初始化成功。
-5. 插件原生生成 Clash/Mihomo、Loon、Surge/Surfboard、Quantumult X、Shadowrocket、Stash、V2RayN/V2RayNG、sing-box、SS 等订阅格式，不依赖外部 SubConverter。外部 SubConverter 默认关闭，仅用于额外 target；需要时显式配置受信 HTTPS 服务地址，不支持 HTTP。外部转换会收到订阅令牌与节点凭据，仅使用你信任的服务；清空地址并保存可关闭外部转换。Surge 不支持 VLESS Reality，VLESS 节点在 Surge/Surfboard 输出中会被跳过。
+5. 插件原生生成 V2RayN/V2RayNG、sing-box、Clash/Mihomo、Shadowrocket、Stash、Loon、Surge 等订阅格式（默认 V2RayN、V2RayNG 和 sing-box 完整配置），不依赖外部 SubConverter。外部 SubConverter 默认关闭，仅用于额外 target；需要时显式配置受信 HTTPS 服务地址，不支持 HTTP。外部转换会收到订阅令牌与节点凭据，仅使用你信任的服务；清空地址并保存可关闭外部转换。Surge 不支持 VLESS Reality，VLESS 节点在 Surge 输出中会被跳过。
 6. 如果探针使用私有/内网地址，在可信私网部署时启用“私有站点”；公开订阅默认拒绝私有、回环、保留和组播地址。
 7. 先选一台在线测试探针检查机器名、地址、在线状态和 Agent 远程控制权限。远程安装权限默认开启；如果不希望某台机器可部署，可在该机器卡片取消勾选并保存。
 
@@ -33,7 +33,7 @@
 
 点击“新建订阅”会打开右侧抽屉，创建或编辑档案时可选择包含/排除机器、协议、标签、地址族、健康状态、输出格式和排序；输出格式包含原生客户端配置，订阅页也可按需切换客户端；机器与协议使用可搜索的多选器，选择后以标签显示；保存后也可编辑筛选。包含机器和排除机器同时设置时先限制到包含列表，再排除排除列表。标签是任一匹配。机器和协议选择留空表示全部。IPv4/IPv6 筛选会筛掉 Endpoint 中的其他字面地址，域名保留并交给客户端解析；双栈会保留所有已发布地址。每个档案只保留一个有效 token，默认要求令牌；创建时可关闭令牌要求，也可随时开启或关闭。关闭后任何拿到订阅链接的人都能读取匹配节点。令牌以明文保存在 KNS 状态中，管理页可重复查看；轮换会立即使旧 token 失效。关闭链接弹窗会清除本次页面内存中的令牌和链接。订阅 URL 等同于访问权限，不要发到公开位置。旧版只存 hash 的令牌无法回显，需轮换一次。
 
-查看订阅链接时可直接选择所有 KNS 支持的原生客户端格式，包括 Loon、Surge、Quantumult X、Shadowrocket 和 sing-box。档案里勾选的格式会提前生成缓存，其余格式按需生成；客户端无法表示的节点协议会被跳过。无需为切换格式重新创建档案或轮换令牌。
+查看订阅链接时可直接选择所有 KNS 支持的原生客户端格式，包括 V2RayN、V2RayNG、sing-box、Shadowrocket、Loon 和 Surge。档案里勾选的格式会提前生成缓存，其余格式按需生成；客户端无法表示的节点协议会被跳过。无需为切换格式重新创建档案或轮换令牌。
 
 ## 扫描历史 OneBox 节点
 

@@ -80,7 +80,7 @@ test("Shadowsocks 2022 URIs use URL-safe base64 userinfo", () => {
   assert.equal(decoded, "2022-blake3-aes-256-gcm:" + key);
 });
 
-test("native client formats generate Loon, Surge, Quantumult X, Shadowrocket, Stash, SSD and URI lists", () => {
+test("native client formats generate Loon, Surge, Shadowrocket, Stash and V2RayN lists", () => {
   const base = (id, protocol, credential, tls, options = {}) => ({
     id, machineUuid: "machine", name: id, protocol, enabled: true, publish: true,
     listen: { port: 443, transport: protocol === "hysteria2" || protocol === "tuic" ? "udp" : "tcp" },
@@ -108,33 +108,13 @@ test("native client formats generate Loon, Surge, Quantumult X, Shadowrocket, St
   assert.match(surge, /trojan, trojan\.example\.com/);
   assert.match(surge, /ss, ss\.example\.com/);
   assert.doesNotMatch(surge, /vless, vless\.example\.com/);
-  const quanx = build("quanx").body;
-  assert.match(quanx, /^\[server_local\]/);
-  assert.match(quanx, /vless=vless\.example\.com:443, method=none, password=123e4567-e89b-42d3-a456-426614174000, obfs=over-tls, obfs-host=vless\.example\.com, tls-host=vless\.example\.com, reality-base64-pubkey=pk, reality-hex-shortid=sid, vless-flow=xtls-rprx-vision/);
-  assert.match(quanx, /trojan=trojan\.example\.com:443/);
-  const quan = build("quan").body;
-  assert.match(quan, /^\[server\]/);
   const shadowrocket = Buffer.from(build("shadowrocket").body, "base64").toString("utf8");
   assert.match(shadowrocket, /vless:\/\//);
   assert.match(shadowrocket, /ss:\/\//);
   const v2rayn = Buffer.from(build("v2rayn").body, "base64").toString("utf8");
   assert.match(v2rayn, /trojan:\/\//);
   assert.match(build("stash").body, /^proxies:/);
-  assert.match(build("mellow").body, /^proxies:/);
-  assert.equal(build("vless").body.trim().split("\n").length, 1);
-  assert.match(build("vless").body, /^vless:\/\//);
-  assert.match(build("trojan").body, /^trojan:\/\//);
-  assert.match(build("hysteria2").body, /^hysteria2:\/\//);
-  assert.match(build("ss").body, /^ss:\/\//);
-  const sssub = Buffer.from(build("sssub").body, "base64").toString("utf8");
-  assert.match(sssub, /^ss:\/\//);
-  const ssd = build("ssd").body;
-  assert.match(ssd, /^ssd:\/\//);
-  const ssdJson = JSON.parse(Buffer.from(ssd.slice("ssd://".length), "base64").toString("utf8"));
-  assert.equal(ssdJson.servers.length, 1);
-  assert.equal(ssdJson.servers[0].server, "ss.example.com");
   assert.equal(build("loon").skippedCount, 0);
-  assert.equal(build("quanx").skippedCount, 1, "Quantumult X must count unsupported Hysteria2 as skipped");
 });
 
 test("protocol tuning options render in URI, Mihomo and sing-box outputs", () => {
@@ -169,8 +149,6 @@ test("protocol tuning options render in URI, Mihomo and sing-box outputs", () =>
   assert.match(loon, /alpn="h3", salamander-password="op", download-bandwidth=200/);
   const surge = buildSubscription(state, profile, "surge", decrypt).body;
   assert.match(surge, /alpn="h3", download-bandwidth=200, salamander-password="op"/);
-  const surfboard = buildSubscription(state, profile, "surfboard", decrypt).body;
-  assert.doesNotMatch(surfboard, /alpn=|download-bandwidth|salamander-password/);
 });
 
 test("plaintext instance credentials render without invoking decryption", () => {
@@ -444,7 +422,7 @@ test("vless-xhttp renders XHTTP URI, Mihomo and skips clients that cannot repres
   assert.deepEqual(single.outbounds.filter((item) => item.type === "vless").map((item) => item.tag), ["plain vless"]);
   assert.equal(build("singbox-full").successCount, 1);
   assert.equal(build("singbox-full").skippedCount, 1);
-  for (const format of ["loon", "quanx", "stash"]) assert.doesNotMatch(build(format).body, /xhttp/i, format);
+  for (const format of ["loon", "stash"]) assert.doesNotMatch(build(format).body, /xhttp/i, format);
   assert.equal(build("shadowrocket").skippedCount, 1);
   assert.doesNotMatch(Buffer.from(build("shadowrocket").body, "base64").toString("utf8"), /type=xhttp/);
   assert.match(Buffer.from(build("v2rayn").body, "base64").toString("utf8"), /type=xhttp/);

@@ -80,8 +80,8 @@ test("vless-xhttp installs through the Xray runtime and is published", async () 
     assert.equal(request.instance.protocol, "vless-xhttp");
     assert.equal(request.instance.transport, "tcp");
     assert.deepEqual(request.instance.options, { security: "reality", xhttpMode: "stream-one", xhttpPath: "/kx", paddingBytes: "50-500", encryption: "native", encryptionAuth: "x25519", sni: "" });
-    assert.match(execParams.command, /raw\.githubusercontent\.com\/chrimast\/onebox\/14cde9e5f2430be58500961b618e22c17d7d9732\/install\.sh/);
-    assert.match(execParams.command, /018335c8e188a6baf91be4b3752ef5daafec94ddc07eab14ffb48b7464fde8e8/);
+    assert.match(execParams.command, /raw\.githubusercontent\.com\/chrimast\/onebox\/main\/install\.sh/);
+    assert.doesNotMatch(execParams.command, /sha256sum -c/);
 
     const callbackBody = (override = {}) => ({
       schema: 1, jobId: request.jobId, machineUuid, status: "succeeded", runtime: { id: "onebox-xray", engine: "xray" },

@@ -73,7 +73,7 @@ flowchart LR
 <a id="subscriptions"></a>
 ## 🔗 订阅链接
 
-创建订阅档案后，可以设置包含或排除的机器、协议和节点标签，决定是否过滤不健康节点，并选择输出格式。KNS 内置生成 URI、Mihomo YAML、sing-box JSON、Loon、Surge / Surfboard、Quantumult / Quantumult X、Stash、Mellow、Shadowrocket、V2RayN / V2RayNG、Shadowsocks、SSD 等常用订阅；其中部分客户端格式使用 Base64 URI 列表或 Mihomo YAML。无需外部 SubConverter 也能生成内置格式。新建或接管节点的默认名称为“旗帜国家-机器名-协议-端口”，例如 `🇭🇰香港-hytron hk-VLESS Reality-443`；手动命名和升级前已登记的节点保留现有名称。
+创建订阅档案后，可以设置包含或排除的机器、协议和节点标签，决定是否过滤不健康节点，并选择输出格式。KNS 内置生成 V2RayN / V2RayNG、sing-box 完整配置、Clash / Mihomo（完整配置与 Provider）、Shadowrocket、Stash、Loon、Surge 和 URI 列表；默认输出 V2RayN、V2RayNG 和 sing-box 完整配置。其中部分客户端格式使用 Base64 URI 列表或 Mihomo YAML。无需外部 SubConverter 也能生成内置格式。新建或接管节点的默认名称为“旗帜国家-机器名-协议-端口”，例如 `🇭🇰香港-hytron hk-VLESS Reality-443`；手动命名和升级前已登记的节点保留现有名称。
 
 外部 SubConverter 仍可作为额外 target 使用；Clash 的默认、ACL4SSR 轻量和 ACL4SSR 完整规则模板由当前配置的 SubConverter 服务提供。
 
@@ -96,7 +96,7 @@ flowchart LR
 - Trojan / AnyTLS：ALPN、跳过证书校验
 - Shadowsocks：加密方法
 
-高级参数区会显示当前非默认配置摘要，并提供“恢复默认”。OneBox 适配器会校验参数类型和范围，未知参数会被拒绝。当前固定的 OneBox 适配器版本为 `1.9.0`，管理脚本锁定 `chrimast/onebox` 提交 `e09309c`（OneBox `1.0.13`）。VLESS XHTTP Reality 由独立的 Xray 运行时提供，需要客户端支持 XHTTP 与 VLESS Encryption；sing-box、Loon、Quantumult X、Surge 和 Shadowrocket 订阅会跳过这类节点。
+高级参数区会显示当前非默认配置摘要，并提供“恢复默认”。OneBox 适配器会校验参数类型和范围，未知参数会被拒绝。当前要求的 OneBox 适配器版本为 `1.9.0`；管理脚本始终从 `chrimast/onebox` 的 `main` 分支获取，不再固定提交和 SHA-256。VLESS XHTTP Reality 由独立的 Xray 运行时提供，需要客户端支持 XHTTP 与 VLESS Encryption；sing-box、Loon、Surge 和 Shadowrocket 订阅会跳过这类节点。
 
 <a id="security"></a>
 ## 🛡️ 数据与安全

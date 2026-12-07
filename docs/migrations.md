@@ -4,7 +4,7 @@
 
 首次加载时，如果 `kns/state.json` 不存在而旧版 `onebox-bridge.json` 存在，插件先把 `__storageDir__` 的现有内容复制到 `kns/backups/pre-migration-*`，再在内存中读取旧文件并迁移。快照包含已有状态、master key、订阅快照、旧文件及同目录其他数据；新文件按 `0600`、目录按 `0700` 保存。为避免重试时递归复制快照，备份会排除当前暂存目录及已有的 `pre-migration-*` 和 `pre-upgrade-*` 回滚点。暂存目录保留在 `__storageDir__` 内，以符合 Komari 文件系统授权范围；发布失败时会尝试清理未完成副本，原始数据不变。迁移写入采用临时文件加原子替换：
 
-1. 复制旧 SubConverter URL 与仍在支持列表内的 `converterTarget`（Clash、ClashR、Surge、Quantumult、Quantumult X、Loon、Surfboard、Stash、Mellow、sing-box、SS、SSD、SSR、SSSub、V2Ray、V2RayN、V2RayNG、Shadowrocket、Trojan、VLESS、Hysteria2、Mixed）。
+1. 复制旧 SubConverter URL 与仍在支持列表内的 `converterTarget`（Clash、Surge、Loon、Stash、sing-box、V2RayN、V2RayNG、Shadowrocket、Mixed）；已删除的目标（如 Quantumult、SSD、SSSub、Mellow）会回退为 Clash，订阅档案里已删除的格式会被移除，档案为空时改用默认格式。
 2. 将旧订阅 token 转为 KNS salted hash/salt，创建 `legacy-default` 档案；旧 token 继续用于旧 `/api/onebox-bridge/subscribe` 兼容路由。
 3. 将旧记录映射成机器占位和 `legacyNodes[]`，旧 URI 以当前 master key 加密。
 4. 写入 `state.json` 并增加 `state.migrated` 审计条目；原 `onebox-bridge.json` 保留，不删除。

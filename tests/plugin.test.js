@@ -207,8 +207,7 @@ test("admin policy, task callback, remote status, and protected URI subscription
     assert.equal(setupRes.statusCode, 200, setupRes.body);
     const setupResult = JSON.parse(setupRes.body);
     assert.equal(setupResult.baselineMachineCount, 1);
-    assert.ok(setupResult.subscriptionUrls.uri);
-    assert.ok(setupResult.subscriptionUrls["mihomo-full"]);
+    assert.deepEqual(Object.keys(setupResult.subscriptionUrls).sort(), ["singbox-full", "v2rayn", "v2rayng"], "default formats are V2RayN, V2RayNG and sing-box");
     assert.equal(setupResult.converterUrl, "");
     assert.deepEqual(setupResult.converterUrls, {});
     const completedSetupStateRes = response();
@@ -339,7 +338,9 @@ test("admin policy, task callback, remote status, and protected URI subscription
       name: "test vless", endpointHost: "node.example.com", externalPort: 30443, tags: ["prod"], confirm: true, idempotencyKey: "test-idempotency-1",
     }) }, installRes);
     assert.equal(installRes.statusCode, 202, installRes.body);
-    assert.ok(execParams.command.includes("sha256sum -c"));
+    assert.ok(execParams.command.includes("bash -n"), "the download is syntax-checked");
+    assert.ok(!execParams.command.includes("sha256sum -c"), "no pinned digest any more");
+    assert.match(execParams.command, /raw\.githubusercontent\.com\/chrimast\/onebox\/main\/install\.sh/);
     assert.ok(!fs.readFileSync(path.join(storage, "kns", "state.json"), "utf8").includes("oneTimeToken"));
 
     const encoded = execParams.command.match(/printf %s '([A-Za-z0-9+/=]+)' \| base64 -d/)[1];
@@ -510,12 +511,13 @@ test("admin policy, task callback, remote status, and protected URI subscription
     assert.match(execParams.command, /kns 'update-script'/);
     const scriptUpdateRequest = JSON.parse(Buffer.from(execParams.command.match(/printf %s '([A-Za-z0-9+/=]+)' \| base64 -d/)[1], "base64").toString("utf8"));
     assert.equal(scriptUpdateRequest.instance, null);
-    assert.match(scriptUpdateRequest.upgrade.scriptSha256, /^[0-9a-f]{64}$/);
-    const scriptUpdateCallback = { schema: 1, jobId: scriptUpdateRequest.jobId, machineUuid, status: "succeeded", runtime: { id: "onebox-main", engine: "sing-box" }, instances: [], operationResult: { type: "script_update", version: "1.0.15", previousSha256: "b".repeat(64), scriptSha256: scriptUpdateRequest.upgrade.scriptSha256, changed: true }, artifactVersion: "1.9.0" };
+    assert.deepEqual(scriptUpdateRequest.upgrade, {}, "the script update names no digest; the downloaded main script is the target");
+    const scriptUpdateSha256 = "c".repeat(64);
+    const scriptUpdateCallback = { schema: 1, jobId: scriptUpdateRequest.jobId, machineUuid, status: "succeeded", runtime: { id: "onebox-main", engine: "sing-box" }, instances: [], operationResult: { type: "script_update", version: "1.0.15", previousSha256: "b".repeat(64), scriptSha256: scriptUpdateSha256, changed: true }, artifactVersion: "1.9.0" };
     const scriptUpdateReportRes = response();
     await routes.get("POST /api/kns/report")({ headers: { authorization: "Bearer " + scriptUpdateRequest.report.oneTimeToken, "content-type": "application/json" }, body: JSON.stringify(scriptUpdateCallback) }, scriptUpdateReportRes);
     assert.equal(scriptUpdateReportRes.statusCode, 204);
-    const scriptRuntimeStatus = { schema: 1, adapterVersion: "1.9.0", runtime: { engine: "sing-box", id: "onebox-main", oneboxScriptVersion: "1.0.15", oneboxScriptSha256: scriptUpdateRequest.upgrade.scriptSha256, singBoxVersion: "1.11.0", serviceState: "active" } };
+    const scriptRuntimeStatus = { schema: 1, adapterVersion: "1.9.0", runtime: { engine: "sing-box", id: "onebox-main", oneboxScriptVersion: "1.0.15", oneboxScriptSha256: scriptUpdateSha256, singBoxVersion: "1.11.0", serviceState: "active" } };
     taskResult = { exit_code: 0, stdout: "KNS_RUNTIME_STATUS=" + JSON.stringify(scriptRuntimeStatus) };
     await crons.find((item) => item.expression === "@every 15s").handler();
     await new Promise((resolve) => setTimeout(resolve, 15));
@@ -523,7 +525,7 @@ test("admin policy, task callback, remote status, and protected URI subscription
     await routes.get("GET /api/kns/admin/state")({ ...admin, query: {} }, scriptUpdateStateRes);
     const scriptUpdateState = JSON.parse(scriptUpdateStateRes.body);
     assert.equal(scriptUpdateState.jobs.find((job) => job.id === scriptUpdateRequest.jobId).state, "succeeded");
-    assert.equal(scriptUpdateState.machines[0].runtimeStatus.oneboxScriptSha256, scriptUpdateRequest.upgrade.scriptSha256);
+    assert.equal(scriptUpdateState.machines[0].runtimeStatus.oneboxScriptSha256, scriptUpdateSha256);
 
     const kernelUpdateRes = response();
     await routes.get("POST /api/kns/admin/action")({ ...admin, headers: { host: "monitor.example", origin: "https://monitor.example", "content-type": "application/json" }, body: JSON.stringify({ action: "runtime.kernel.update", machineUuid, version: "latest", confirm: true, idempotencyKey: "runtime-kernel-update-1" }) }, kernelUpdateRes);
@@ -536,7 +538,7 @@ test("admin policy, task callback, remote status, and protected URI subscription
     const kernelUpdateReportRes = response();
     await routes.get("POST /api/kns/report")({ headers: { authorization: "Bearer " + kernelUpdateRequest.report.oneTimeToken, "content-type": "application/json" }, body: JSON.stringify(kernelUpdateCallback) }, kernelUpdateReportRes);
     assert.equal(kernelUpdateReportRes.statusCode, 204);
-    const kernelRuntimeStatus = { schema: 1, adapterVersion: "1.9.0", runtime: { engine: "sing-box", id: "onebox-main", oneboxScriptVersion: "1.0.15", oneboxScriptSha256: scriptUpdateRequest.upgrade.scriptSha256, singBoxVersion: "1.12.0", serviceState: "active" } };
+    const kernelRuntimeStatus = { schema: 1, adapterVersion: "1.9.0", runtime: { engine: "sing-box", id: "onebox-main", oneboxScriptVersion: "1.0.15", oneboxScriptSha256: scriptUpdateSha256, singBoxVersion: "1.12.0", serviceState: "active" } };
     taskResult = { exit_code: 0, stdout: "KNS_RUNTIME_STATUS=" + JSON.stringify(kernelRuntimeStatus) };
     await crons.find((item) => item.expression === "@every 15s").handler();
     await new Promise((resolve) => setTimeout(resolve, 15));
@@ -550,7 +552,7 @@ test("admin policy, task callback, remote status, and protected URI subscription
     await routes.get("POST /api/kns/admin/action")({ ...admin, headers: { host: "monitor.example", origin: "https://monitor.example", "content-type": "application/json" }, body: JSON.stringify({ action: "runtime.kernel.update", machineUuid, version: "latest", confirm: true, idempotencyKey: "runtime-kernel-update-callback-missing" }) }, kernelCallbackMissingRes);
     assert.equal(kernelCallbackMissingRes.statusCode, 202, kernelCallbackMissingRes.body);
     const kernelCallbackMissingRequest = JSON.parse(Buffer.from(execParams.command.match(/printf %s '([A-Za-z0-9+/=]+)' \| base64 -d/)[1], "base64").toString("utf8"));
-    taskResult = { exit_code: 1, stdout: "KNS_RUNTIME_STATUS=" + JSON.stringify({ schema: 1, adapterVersion: "1.9.0", runtime: { engine: "sing-box", id: "onebox-main", oneboxScriptVersion: "1.0.15", oneboxScriptSha256: scriptUpdateRequest.upgrade.scriptSha256, singBoxVersion: "1.13.0", serviceState: "active" } }) };
+    taskResult = { exit_code: 1, stdout: "KNS_RUNTIME_STATUS=" + JSON.stringify({ schema: 1, adapterVersion: "1.9.0", runtime: { engine: "sing-box", id: "onebox-main", oneboxScriptVersion: "1.0.15", oneboxScriptSha256: scriptUpdateSha256, singBoxVersion: "1.13.0", serviceState: "active" } }) };
     await crons.find((item) => item.expression === "@every 15s").handler();
     await new Promise((resolve) => setTimeout(resolve, 15));
     const kernelCallbackMissingStateRes = response();
@@ -621,8 +623,8 @@ test("admin policy, task callback, remote status, and protected URI subscription
     const created = JSON.parse(profileRes.body);
     const url = new URL(created.tokenUrl);
     assert.deepEqual(Object.keys(created.subscriptionUrls).sort(), ["mihomo-full", "uri"]);
-    assert.equal(Object.keys(created.availableSubscriptionUrls).length, 21);
-    for (const format of ["loon", "surge", "quanx", "shadowrocket", "singbox-full"]) {
+    assert.equal(Object.keys(created.availableSubscriptionUrls).length, 10);
+    for (const format of ["loon", "surge", "shadowrocket", "singbox-full"]) {
       const available = new URL(created.availableSubscriptionUrls[format]);
       assert.equal(available.searchParams.get("format"), format);
       assert.equal(available.searchParams.get("token"), url.searchParams.get("token"));
@@ -631,8 +633,8 @@ test("admin policy, task callback, remote status, and protected URI subscription
     assert.equal(new URL(created.converterUrl).searchParams.get("url"), created.tokenUrl);
     assert.equal(new URL(created.converterUrl).searchParams.get("target"), "loon");
     assert.equal(new URL(created.converterUrls.clash).searchParams.get("target"), "clash");
-    assert.equal(new URL(created.converterUrls.quanx).searchParams.get("url"), created.tokenUrl);
-    assert.equal(Object.keys(created.converterUrls).length, 24);
+    assert.equal(new URL(created.converterUrls.loon).searchParams.get("url"), created.tokenUrl);
+    assert.equal(Object.keys(created.converterUrls).length, 11);
     const profileStateRes = response();
     await routes.get("GET /api/kns/admin/state")({ ...admin, query: {} }, profileStateRes);
     const profileState = JSON.parse(profileStateRes.body).profiles.find((item) => item.name === "test");

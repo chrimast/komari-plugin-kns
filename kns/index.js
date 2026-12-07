@@ -13,9 +13,7 @@ const PLUGIN_VERSION = require("../komari-plugin.json").version;
 const API = "/api/kns";
 const LEGACY_API = "/api/onebox-bridge";
 const SOURCE_URL = "https://github.com/chrimast/komari-plugin-kns/tree/v" + PLUGIN_VERSION;
-const INSTALLER_URL = "https://raw.githubusercontent.com/chrimast/onebox/14cde9e5f2430be58500961b618e22c17d7d9732/install.sh";
-const INSTALLER_SHA256 = "018335c8e188a6baf91be4b3752ef5daafec94ddc07eab14ffb48b7464fde8e8";
-const ONEBOX_SCRIPT_VERSION = "1.0.15";
+const INSTALLER_URL = "https://raw.githubusercontent.com/chrimast/onebox/main/install.sh";
 const ONEBOX_ADAPTER_VERSION = "1.9.0";
 const SUBSCRIPTION_RULES_VERSION = "kns-subscription-v6";
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
@@ -37,8 +35,9 @@ const XHTTP_OPTION_KEYS = ["xhttpPath", "xhttpMode", "paddingBytes", "encryption
 function runtimeIdForProtocol(protocol) { return protocol === "vless-xhttp" ? "onebox-xray" : "onebox-main"; }
 function runtimeEngineFor(runtimeId) { return RUNTIME_ENGINES[runtimeId || "onebox-main"] || "sing-box"; }
 function isOneboxRuntimeId(runtimeId) { return Object.prototype.hasOwnProperty.call(RUNTIME_ENGINES, runtimeId || "onebox-main"); }
-const FORMATS = new Set(["uri", "mihomo-full", "mihomo-provider", "singbox-full", "singbox-outbounds", "loon", "surge", "surfboard", "quanx", "quan", "shadowrocket", "stash", "mellow", "v2rayn", "v2rayng", "ss", "sssub", "ssd", "trojan", "vless", "hysteria2"]);
-const CONVERTER_TARGETS = new Set(["clash", "clashr", "surge", "quan", "quanx", "loon", "surfboard", "stash", "mellow", "singbox", "ss", "ssd", "ssr", "sssub", "v2ray", "v2rayn", "v2rayng", "shadowrocket", "trojan", "vless", "hysteria2", "mixed"]);
+const FORMATS = new Set(["v2rayn", "v2rayng", "singbox-full", "mihomo-full", "mihomo-provider", "uri", "shadowrocket", "stash", "loon", "surge"]);
+const DEFAULT_PROFILE_FORMATS = ["v2rayn", "v2rayng", "singbox-full"];
+const CONVERTER_TARGETS = new Set(["clash", "surge", "loon", "stash", "singbox", "v2rayn", "v2rayng", "shadowrocket", "mixed"]);
 const CONVERTER_RULE_PRESETS = Object.freeze({
   "acl4ssr-mini": "config/ACL4SSR_Online_Mini.ini",
   "acl4ssr-full": "config/ACL4SSR_Online_Full.ini",
@@ -135,7 +134,7 @@ function machinePolicyVersion(machine) {
 function settingsEditVersion(settings, action) {
   if (action === "settings.update") return editVersion([settings.publicBaseUrl || "", settings.converterUrl || "", settings.converterTarget || "", settings.privateSite === true]);
   const node = settings.defaultNode || {};
-  return editVersion([node.protocol || "vless", node.listenPort || 443, node.listenAddress || "::", JSON.stringify(node.options || {}), settings.autoProvisionNewProbes === true]);
+  return editVersion([node.protocol || "vless", node.listenPort || 0, node.listenAddress || "::", JSON.stringify(node.options || {}), settings.autoProvisionNewProbes === true]);
 }
 function actionEditVersion(state, body) {
   if (body.action === "profile.update") return profileEditVersion(state.profiles.find((item) => item.id === String(body.profileId || "")));
@@ -299,6 +298,21 @@ function profileFilterFields(body, current) {
   return next;
 }
 
+// Formats and converter targets that were removed from the product are dropped from saved data.
+function dropRemovedFormats(state) {
+  let changed = false;
+  for (const profile of (state && Array.isArray(state.profiles)) ? state.profiles : []) {
+    if (!profile || profile.legacy === true || !Array.isArray(profile.formats)) continue;
+    const kept = profile.formats.filter((format) => FORMATS.has(format));
+    if (kept.length === profile.formats.length) continue;
+    profile.formats = kept.length ? kept : DEFAULT_PROFILE_FORMATS.slice();
+    changed = true;
+  }
+  const settings = state && state.settings;
+  if (settings && settings.converterTarget && !CONVERTER_TARGETS.has(String(settings.converterTarget))) { settings.converterTarget = "clash"; changed = true; }
+  return changed;
+}
+
 function constrainLegacyFormats(state) {
   if (!state || !Array.isArray(state.profiles)) return { state, changed: false };
   let changed = false;
@@ -364,7 +378,8 @@ function getState() {
       return save(state);
     }
     const constrained = constrainLegacyFormats(state);
-    return constrained.changed ? save(constrained.state) : constrained.state;
+    const dropped = dropRemovedFormats(constrained.state);
+    return constrained.changed || dropped ? save(constrained.state) : constrained.state;
   }
   state = initialState();
   const legacyPath = path.join(__storageDir__, "onebox-bridge.json");
@@ -724,7 +739,7 @@ async function syncMachines() {
       if (!old && state.settings.setupComplete === true && state.settings.autoProvisionNewProbes === true && !baseline.has(node.uuid)) {
         merged.policy.deployAllowed = true;
         merged.autoProvision = { state: "queued", templateVersion: Number(state.settings.defaultNode && state.settings.defaultNode.version) || 1, template: deepClone(state.settings.defaultNode), createdAt: now(), updatedAt: now(), message: "新探针已加入自动部署队列。" };
-        audit(state, null, "auto_provision.queued", { machineUuid: node.uuid, protocol: state.settings.defaultNode.protocol || "vless", listenPort: state.settings.defaultNode.listenPort });
+        audit(state, null, "auto_provision.queued", { machineUuid: node.uuid, protocol: state.settings.defaultNode.protocol || "vless", listenPort: state.settings.defaultNode.listenPort || "random" });
       }
       if (state.settings.setupComplete === true) baseline.add(node.uuid);
       const observed = preferredObservedAddress(merged);
@@ -775,6 +790,8 @@ async function syncMachines() {
   } finally { syncBusy = false; }
 }
 
+const DEFAULT_RANDOM_PORT_MIN = 20000;
+const DEFAULT_RANDOM_PORT_MAX = 59999;
 const DEFAULT_NODE_PROTOCOLS = ["vless", "vless-xhttp", "hysteria2", "anytls"];
 const DEFAULT_NODE_OPTION_KEYS = {
   vless: ["flow"],
@@ -782,6 +799,15 @@ const DEFAULT_NODE_OPTION_KEYS = {
   hysteria2: ["sni"],
   anytls: ["sni"],
 };
+
+// A template port of 0 means "pick a random high port per probe", avoiding what is already used there.
+function pickRandomHighPort(state, machineUuid, transport, instanceId, listenAddress) {
+  for (let attempt = 0; attempt < 100; attempt += 1) {
+    const port = crypto.randomInt(DEFAULT_RANDOM_PORT_MIN, DEFAULT_RANDOM_PORT_MAX + 1);
+    if (!portConflicts(state, machineUuid, port, transport, instanceId, listenAddress)) return port;
+  }
+  return 0;
+}
 
 function defaultNodeEngine(protocol) { return runtimeEngineFor(runtimeIdForProtocol(protocol)); }
 
@@ -794,11 +820,12 @@ function defaultNodeInstallOptions(template) {
 
 function normalizeDefaultNode(body, current) {
   const source = body || {};
-  const existing = current || { protocol: "vless", listenPort: 443, listenAddress: "::", sniMode: "preferred", version: 1 };
+  const existing = current || { protocol: "vless", listenPort: 0, listenAddress: "::", sniMode: "preferred", version: 1 };
   const protocol = String(source.protocol || existing.protocol || "vless").toLowerCase();
   if (!DEFAULT_NODE_PROTOCOLS.includes(protocol)) fail("invalid_default_protocol", "自动部署默认协议只支持 VLESS + Reality、VLESS XHTTP Reality、Hysteria2 或 AnyTLS。", 400);
   if (source.engine != null && String(source.engine) !== defaultNodeEngine(protocol)) fail("invalid_default_engine", "所选内核与协议不匹配：VLESS XHTTP Reality 使用 Xray，其余协议使用 sing-box。", 400);
-  const listenPort = validatePort(source.listenPort == null ? existing.listenPort : source.listenPort);
+  const rawPort = source.listenPort == null ? existing.listenPort : source.listenPort;
+  const listenPort = rawPort == null || rawPort === "" || Number(rawPort) === 0 ? 0 : validatePort(rawPort);
   const listenAddress = String(source.listenAddress || existing.listenAddress || "::");
   if (!["::", "0.0.0.0"].includes(listenAddress)) fail("invalid_default_address", "默认监听地址只支持双栈 :: 或 IPv4 0.0.0.0。", 400);
   let rawOptions;
@@ -814,7 +841,7 @@ function normalizeDefaultNode(body, current) {
     if (value == null || (value === "" && key !== "flow")) continue;
     options[key] = typeof value === "string" ? value.trim() : value;
   }
-  validateProtocolSettings({ protocol, listenPort, listenAddress, options: defaultNodeInstallOptions({ protocol, options }) });
+  validateProtocolSettings({ protocol, listenPort: listenPort || DEFAULT_RANDOM_PORT_MIN, listenAddress, options: defaultNodeInstallOptions({ protocol, options }) });
   return { engine: defaultNodeEngine(protocol), protocol, listenPort, listenAddress, options, sniMode: "preferred", version: Math.max(1, Number(existing.version) || 1), updatedAt: existing.updatedAt || "" };
 }
 
@@ -983,7 +1010,15 @@ async function startAutoProvision(machineUuid) {
   const conflictingJob = state.jobs.find((job) => job.machineUuid === machine.uuid && isOneboxRuntimeId(job.runtimeId) && ["authorized", "dispatched", "running", "verifying"].includes(job.state));
   if (conflictingJob || unconfirmedDispatch(state, machine.uuid)) return;
 
-  const validated = validateProtocolSettings({ protocol: template.protocol, listenPort: template.listenPort, listenAddress: template.listenAddress, options: defaultNodeInstallOptions(template) });
+  const validated = validateProtocolSettings({ protocol: template.protocol, listenPort: template.listenPort || DEFAULT_RANDOM_PORT_MIN, listenAddress: template.listenAddress, options: defaultNodeInstallOptions(template) });
+  if (!template.listenPort) {
+    validated.port = pickRandomHighPort(state, machine.uuid, validated.transport, instanceId, validated.listenAddress);
+    if (!validated.port) {
+      machine.autoProvision = Object.assign({}, machine.autoProvision, { state: "failed", updatedAt: now(), message: "无法在该探针上找到空闲的随机高位端口。" });
+      audit(state, null, "auto_provision.failed", { machineUuid, reason: "no_free_random_port" });
+      save(state); return;
+    }
+  }
   if (portConflicts(state, machine.uuid, validated.port, validated.transport, instanceId, validated.listenAddress)) {
     machine.autoProvision = Object.assign({}, machine.autoProvision, { state: "failed", updatedAt: now(), message: "默认端口 " + validated.port + "/" + validated.transport.toUpperCase() + " 已被该探针上的其他节点占用。" });
     audit(state, null, "auto_provision.failed", { machineUuid, reason: "port_conflict", listenPort: validated.port });
@@ -1077,7 +1112,7 @@ function publicState(state) {
     sourceUrl: SOURCE_URL,
     revision: state.revision,
     updatedAt: state.updatedAt,
-    settings: Object.assign({}, settings, { oneboxScriptUrl: INSTALLER_URL, oneboxScriptSha256: INSTALLER_SHA256, connectionEditVersion: settingsEditVersion(state.settings, "settings.update"), defaultsEditVersion: settingsEditVersion(state.settings, "settings.defaults.update") }),
+    settings: Object.assign({}, settings, { oneboxScriptUrl: INSTALLER_URL, connectionEditVersion: settingsEditVersion(state.settings, "settings.update"), defaultsEditVersion: settingsEditVersion(state.settings, "settings.defaults.update") }),
     machines: state.machines.map(safeMachine),
     runtimes: state.runtimes,
     instances: state.instances.map(safeInstance),
@@ -1345,14 +1380,13 @@ function makeRemoteCommand(state, job, instance) {
       options: instance.options || {},
       ...(job.action === "machine.import" ? { legacyTag: job.legacyTag } : {}),
     },
-    ...(job.action === "runtime.script.update" ? { upgrade: { scriptSha256: INSTALLER_SHA256 } } : {}),
+    ...(job.action === "runtime.script.update" ? { upgrade: {} } : {}),
     ...(job.action === "runtime.kernel.update" ? { upgrade: { version: job.requestedVersion || "latest" } } : {}),
     idempotencyKey: job.idempotencyKey,
     report: { callback: callbackUrl, oneTimeToken: job._callbackToken },
   };
   const payload = Buffer.from(JSON.stringify(request), "utf8").toString("base64");
   const scriptUrl = INSTALLER_URL;
-  const digest = INSTALLER_SHA256;
   const installer = quoteShell(scriptUrl);
   const statusId = instance ? quoteShell(instance.id) : "";
   const verifyCommand = runtimeUpgrade
@@ -1374,7 +1408,7 @@ function makeRemoteCommand(state, job, instance) {
     "trap 'rm -f \"$request_file\" \"$installer\"' EXIT",
     "printf %s " + quoteShell(payload) + " | base64 -d > \"$request_file\" && chmod 600 \"$request_file\" || exit 1",
     "if command -v curl >/dev/null 2>&1; then curl -fsSL --connect-timeout 10 --max-time 180 " + installer + " -o \"$installer\"; elif command -v wget >/dev/null 2>&1; then wget -qO \"$installer\" " + installer + "; else echo 'KNS requires curl or wget.' >&2; exit 127; fi",
-    "printf '%s  %s\\n' " + quoteShell(digest) + " \"$installer\" | sha256sum -c - >/dev/null || { echo 'OneBox installer SHA256 mismatch.' >&2; exit 65; }",
+    "bash -n \"$installer\" 2>/dev/null || { echo 'OneBox installer download is not a valid script.' >&2; exit 65; }",
     ...bootstrapCommands,
     "bash \"$installer\" kns " + quoteShell(remoteAction) + " --request-file \"$request_file\"",
     verifyCommand,
@@ -1383,7 +1417,6 @@ function makeRemoteCommand(state, job, instance) {
 
 function makeRemoteDiscoveryCommand(installPreflight = false) {
   const installer = quoteShell(INSTALLER_URL);
-  const digest = quoteShell(INSTALLER_SHA256);
   return [
     "set -u",
     "[ \"$(id -u)\" -eq 0 ] || { printf '%s\\n' KNS_SCAN_ERROR=not_root; exit 77; }",
@@ -1397,7 +1430,7 @@ function makeRemoteDiscoveryCommand(installPreflight = false) {
     "command -v jq >/dev/null 2>&1 || { printf '%s\\n' KNS_SCAN_ERROR=missing_jq; exit 127; }",
     "installer=$(mktemp) || { printf '%s\\n' KNS_SCAN_ERROR=temp_file; exit 1; }; trap 'rm -f \"$installer\"' EXIT",
     "if command -v curl >/dev/null 2>&1; then curl -fsSL --connect-timeout 10 --max-time 180 " + installer + " -o \"$installer\" || { printf '%s\\n' KNS_SCAN_ERROR=download_failed; exit 1; }; elif command -v wget >/dev/null 2>&1; then wget -qO \"$installer\" " + installer + " || { printf '%s\\n' KNS_SCAN_ERROR=download_failed; exit 1; }; else printf '%s\\n' KNS_SCAN_ERROR=missing_downloader; exit 127; fi",
-    "printf '%s  %s\\n' " + digest + " \"$installer\" | sha256sum -c - >/dev/null || { printf '%s\\n' KNS_SCAN_ERROR=checksum_failed; exit 65; }",
+    "bash -n \"$installer\" 2>/dev/null || { printf '%s\\n' KNS_SCAN_ERROR=checksum_failed; exit 65; }",
     "result=$(bash \"$installer\" kns discover); discover_rc=$?; if [ \"$discover_rc\" -ne 0 ]; then case \"$result\" in *low_pid_headroom*) printf '%s\\n' KNS_RESOURCE=low_pid_headroom ;; *low_memory_headroom*) printf '%s\\n' KNS_RESOURCE=low_memory_headroom ;; esac; printf '%s\\n' KNS_SCAN_ERROR=discover_failed; exit \"$discover_rc\"; fi",
     "printf 'KNS_DISCOVERY=%s\\n' \"$result\"",
     "runtime=$(bash \"$installer\" kns runtime-status) || { printf '%s\\n' KNS_SCAN_ERROR=runtime_failed; exit 1; }; printf 'KNS_RUNTIME_STATUS=%s\\n' \"$runtime\"",
@@ -1406,7 +1439,6 @@ function makeRemoteDiscoveryCommand(installPreflight = false) {
 
 function makeRemoteStatusCommand(instance) {
   const installer = quoteShell(INSTALLER_URL);
-  const digest = quoteShell(INSTALLER_SHA256);
   const instanceId = quoteShell(instance.id);
   return [
     "set -u",
@@ -1414,7 +1446,7 @@ function makeRemoteStatusCommand(instance) {
     "command -v sha256sum >/dev/null 2>&1 || exit 127",
     "installer=$(mktemp) || exit 1; trap 'rm -f \"$installer\"' EXIT",
     "if command -v curl >/dev/null 2>&1; then curl -fsSL --connect-timeout 10 --max-time 180 " + installer + " -o \"$installer\"; elif command -v wget >/dev/null 2>&1; then wget -qO \"$installer\" " + installer + "; else exit 127; fi",
-    "printf '%s  %s\\n' " + digest + " \"$installer\" | sha256sum -c - >/dev/null || exit 65",
+    "bash -n \"$installer\" 2>/dev/null || exit 65",
     "status=$(bash \"$installer\" kns status --instance-id " + instanceId + ") || exit $?",
     "printf 'KNS_STATUS=%s\\n' \"$status\"",
   ].join("; ");
@@ -1511,8 +1543,8 @@ function validateRuntimeCallback(job, body) {
   const result = body.operationResult;
   if (!result || typeof result !== "object" || Array.isArray(result)) fail("invalid_callback", "运行时升级回调缺少结果。", 400);
   if (job.action === "runtime.script.update") {
-    if (result.type !== "script_update" || result.version !== ONEBOX_SCRIPT_VERSION || result.scriptSha256 !== INSTALLER_SHA256 || !/^[0-9a-f]{64}$/.test(String(result.previousSha256 || "")) || typeof result.changed !== "boolean") fail("invalid_callback", "OneBox 管理脚本升级回调与固定产物不匹配。", 400);
-    return { type: "script_update", version: ONEBOX_SCRIPT_VERSION, previousSha256: result.previousSha256, scriptSha256: INSTALLER_SHA256, changed: result.changed };
+    if (result.type !== "script_update" || !/^\d+\.\d+\.\d+$/.test(String(result.version || "")) || !/^[0-9a-f]{64}$/.test(String(result.scriptSha256 || "")) || !/^[0-9a-f]{64}$/.test(String(result.previousSha256 || "")) || typeof result.changed !== "boolean") fail("invalid_callback", "OneBox 管理脚本升级回调与固定产物不匹配。", 400);
+    return { type: "script_update", version: result.version, previousSha256: result.previousSha256, scriptSha256: result.scriptSha256, changed: result.changed };
   }
   if (result.type !== "kernel_update" || result.requestedVersion !== "latest" || !/^\d+\.\d+\.\d+(?:[.-][A-Za-z0-9.-]+)?$/.test(String(result.previousVersion || "")) || !/^\d+\.\d+\.\d+(?:[.-][A-Za-z0-9.-]+)?$/.test(String(result.singBoxVersion || "")) || !["active", "inactive"].includes(result.serviceState)) fail("invalid_callback", "sing-box 内核升级回调字段无效。", 400);
   return { type: "kernel_update", requestedVersion: "latest", previousVersion: result.previousVersion, singBoxVersion: result.singBoxVersion, serviceState: result.serviceState };
@@ -1520,16 +1552,16 @@ function validateRuntimeCallback(job, body) {
 
 function runtimeUpgradeMatches(job, status, operationResult) {
   if (!status || !operationResult) return false;
-  if (job.action === "runtime.script.update") return status.oneboxScriptVersion === ONEBOX_SCRIPT_VERSION && status.oneboxScriptSha256 === INSTALLER_SHA256 && operationResult.scriptSha256 === status.oneboxScriptSha256;
+  if (job.action === "runtime.script.update") return !!status.oneboxScriptSha256 && status.oneboxScriptVersion === operationResult.version && operationResult.scriptSha256 === status.oneboxScriptSha256;
   return status.singBoxVersion === operationResult.singBoxVersion && status.serviceState === operationResult.serviceState && ["active", "inactive"].includes(status.serviceState);
 }
 
 function runtimeUpgradeWasApplied(job, status) {
   if (!status) return false;
   if (job.action === "runtime.script.update") {
-    if (status.oneboxScriptSha256 !== INSTALLER_SHA256) return false;
+    if (!status.oneboxScriptSha256) return false;
     const previousSha256 = job.previousRuntimeStatus && job.previousRuntimeStatus.oneboxScriptSha256;
-    return !previousSha256 || previousSha256 !== INSTALLER_SHA256;
+    return !previousSha256 || previousSha256 !== status.oneboxScriptSha256;
   }
   const previous = job.previousRuntimeStatus || {};
   return typeof previous.singBoxVersion === "string" && previous.singBoxVersion !== "unknown" && status.singBoxVersion !== "unknown" && status.singBoxVersion !== previous.singBoxVersion;
@@ -1992,8 +2024,8 @@ function createRuntimeUpgradeJob(state, req, action, machine, spec) {
   const job = {
     id: randomId("job"), action, state: "authorized", machineUuid: machine.uuid, machineName: machine.name,
     instanceId: "", protocol: "runtime", runtimeId: "onebox-main", idempotencyKey: safeText(spec.idempotencyKey, 256),
-    requestedVersion: action === "runtime.kernel.update" ? "latest" : "", expectedScriptSha256: action === "runtime.script.update" ? INSTALLER_SHA256 : "",
-    expectedScriptVersion: action === "runtime.script.update" ? ONEBOX_SCRIPT_VERSION : "", previousRuntimeStatus: machine.runtimeStatus || null,
+    requestedVersion: action === "runtime.kernel.update" ? "latest" : "", expectedScriptSha256: "",
+    expectedScriptVersion: "", previousRuntimeStatus: machine.runtimeStatus || null,
     callbackTokenSalt: tokenRecord.salt, callbackTokenHash: tokenRecord.hash, _callbackToken: token,
     callback: null, taskId: "", createdAt: now(), updatedAt: now(), actor: safeText(((req.context || {}).principal || {}).username || "admin", 80),
     message: "运行时升级已授权，正在发送到 Komari Agent。", requestHash: spec.requestHash,
@@ -2273,7 +2305,7 @@ async function handleAction(req, res) {
       if (!profile) {
         profile = {
           id: randomId("profile"), name: "KNS 默认订阅", createdAt: now(), expiresAt: "", revokedAt: "",
-          formats: ["uri", "mihomo-full"], instanceIds: null, machineUuids: null, excludeMachineUuids: [],
+          formats: DEFAULT_PROFILE_FORMATS.slice(), instanceIds: null, machineUuids: null, excludeMachineUuids: [],
           protocols: null, includeTags: [], excludeUnhealthy: true, addressMode: "auto", sortBy: "name", autoManagedDefault: true, tokenRequired: true, tokens: [],
         };
         fresh.profiles.push(profile);
@@ -2681,7 +2713,7 @@ async function handleAction(req, res) {
     if (action === "profile.create") {
       const profileId = randomId("profile");
       const name = safeText(body.name || "订阅档案", 80);
-      const defaults = { instanceIds: null, machineUuids: null, excludeMachineUuids: [], protocols: null, includeTags: [], formats: ["mihomo-full", "uri"], excludeUnhealthy: true, addressMode: "auto", sortBy: "name", expiresAt: "" };
+      const defaults = { instanceIds: null, machineUuids: null, excludeMachineUuids: [], protocols: null, includeTags: [], formats: DEFAULT_PROFILE_FORMATS.slice(), excludeUnhealthy: true, addressMode: "auto", sortBy: "name", expiresAt: "" };
       const filters = profileFilterFields(body, defaults);
       const tokenRequired = body.tokenRequired !== false;
       const profile = { id: profileId, name, createdAt: now(), tokens: [], tokenRequired, ...filters, legacy: false };
@@ -2821,7 +2853,7 @@ async function handleAction(req, res) {
     if (action === "runtime.kernel.update" && version !== "latest") fail("invalid_upgrade_version", "KNS 仅支持升级到最新稳定版 sing-box。", 400);
     const idempotencyKey = safeText(body.idempotencyKey || "", 256);
     if (!idempotencyKey) fail("idempotency_key_required", "每次 OneBox 运行时升级都必须提供 idempotencyKey。", 400);
-    const requestHash = crypto.createHash("sha256").update(JSON.stringify({ action, machineUuid: machine.uuid, target: action === "runtime.kernel.update" ? version : INSTALLER_SHA256 })).digest("hex");
+    const requestHash = crypto.createHash("sha256").update(JSON.stringify({ action, machineUuid: machine.uuid, target: action === "runtime.kernel.update" ? version : "main" })).digest("hex");
     const prior = state.jobs.find((item) => item.machineUuid === machine.uuid && item.action === action && item.idempotencyKey === idempotencyKey);
     if (prior) {
       if (prior.requestHash !== requestHash) fail("idempotency_conflict", "相同 idempotencyKey 已用于不同的 OneBox 升级目标。", 409);
@@ -2832,7 +2864,7 @@ async function handleAction(req, res) {
     if (conflict) fail("runtime_busy", "该探针的共享 OneBox Runtime 仍有未完成任务。", 409);
     const spec = { idempotencyKey, requestHash, version, twoFactorCode: body.twoFactorCode };
     const { job, params } = createRuntimeUpgradeJob(state, req, action, machine, spec);
-    audit(state, req, "runtime.upgrade.authorized", { jobId: job.id, action, machineUuid: machine.uuid, target: action === "runtime.kernel.update" ? "latest-stable" : INSTALLER_SHA256 });
+    audit(state, req, "runtime.upgrade.authorized", { jobId: job.id, action, machineUuid: machine.uuid, target: action === "runtime.kernel.update" ? "latest-stable" : "main" });
     save(state);
     const submitted = await finishDispatch(job, params);
     return json(res, 202, { ok: !["failed", "cancelled"].includes(submitted.state), job: safeJob(submitted) });
@@ -2927,7 +2959,7 @@ function validateFutureDate(value) {
 }
 
 function profileUrl(state, profileId, token, format) {
-  const base = state.settings.publicBaseUrl.replace(/\/$/, "") + API + "/sub?profile=" + encodeURIComponent(profileId) + "&format=" + encodeURIComponent(format || "mihomo-full");
+  const base = state.settings.publicBaseUrl.replace(/\/$/, "") + API + "/sub?profile=" + encodeURIComponent(profileId) + "&format=" + encodeURIComponent(format || "singbox-full");
   return token ? base + "&token=" + encodeURIComponent(token) : base;
 }
 
@@ -2981,7 +3013,7 @@ function buildProfileTokenLinks(state, profile, token, extraFormat) {
   }
   for (const format of FORMATS) availableSubscriptionUrls[format] = profileUrl(state, profile.id, effectiveToken, format);
   const tokenUrl = subscriptionUrls.uri || "";
-  const nativeFormat = ["mihomo-full", "mihomo-provider", "singbox-full", "singbox-outbounds"].find((format) => subscriptionUrls[format]) || "";
+  const nativeFormat = ["v2rayn", "v2rayng", "singbox-full", "mihomo-full", "mihomo-provider"].find((format) => subscriptionUrls[format]) || "";
   return {
     token: effectiveToken,
     tokenRequired: profile.tokenRequired !== false,
@@ -3021,7 +3053,7 @@ function serveSubscription(req, res, legacy) {
     if (!tokenRecord) { res.statusCode = 404; res.setHeader("Cache-Control", "no-store"); res.end("Not found\n"); return; }
     recordTokenUsage(profile.id, tokenRecord.id || "legacy-token");
   }
-  const format = legacy ? "uri" : String(query.format || "mihomo-full");
+  const format = legacy ? "uri" : String(query.format || "singbox-full");
   if (!FORMATS.has(format)) { res.statusCode = 400; res.setHeader("Cache-Control", "no-store"); res.end("Unsupported subscription format\n"); return; }
   let snapshot;
   try { snapshot = readSubscriptionSnapshot(profile.id, format); }

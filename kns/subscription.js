@@ -540,68 +540,9 @@ function surge(proxies, advancedHysteria2) {
   return { body, contentType: "text/plain; charset=utf-8", successCount: lines.length, skipped: clientSkipped(proxies, lines) };
 }
 
-function quanxLine(proxy) {
-  const name = clientName(proxy);
-  const server = proxy.server;
-  const port = proxy.port;
-  const sni = proxy.servername || proxy.sni || "";
-  const insecure = proxy["skip-cert-verify"] ? "false" : "true";
-  switch (proxy.type) {
-    case "vless": {
-      const reality = proxy["reality-opts"];
-      return "vless=" + hostPort(server, port) + ", method=none, password=" + (proxy.uuid || "") + ", obfs=over-tls" + (sni ? ", obfs-host=" + sni + ", tls-host=" + sni : "") + (reality ? ", reality-base64-pubkey=" + (reality["public-key"] || "") + ", reality-hex-shortid=" + (reality["short-id"] || "") : "") + (proxy.flow ? ", vless-flow=" + proxy.flow : "") + ", tls-verification=" + insecure + ", fast-open=false, udp-relay=true, tag=" + name;
-    }
-    case "trojan":
-      return "trojan=" + server + ":" + port + ", password=" + (proxy.password || "") + ", over-tls=true" + (sni ? ", tls-host=" + sni : "") + ", tls-verification=" + insecure + ", tag=" + name;
-    case "vmess":
-      return "vmess=" + server + ":" + port + ", method=chacha20-poly1305, password=" + (proxy.uuid || "") + ", obfs=over-tls" + (sni ? ", obfs-host=" + sni + ", tls-host=" + sni : "") + ", tls-verification=" + insecure + ", tag=" + name;
-    case "ss":
-      return "shadowsocks=" + server + ":" + port + ", method=" + (proxy.cipher || "aes-128-gcm") + ", password=" + (proxy.password || "") + ", tag=" + name;
-    default:
-      return "";
-  }
-}
-
-function quanx(proxies) {
-  const supported = new Set(["vless", "trojan", "vmess", "ss"]);
-  const included = proxies.filter((proxy) => supported.has(proxy.type) && proxy.network !== "xhttp");
-  const lines = included.map(quanxLine).filter(Boolean);
-  const names = included.map(clientName);
-  const body = ["[server_local]", ...lines, "", "[policy]", "static=KNS, " + (names.length ? names.join(", ") + ", " : "") + "direct", "", "[filter_local]", "final, KNS", ""].join("\n");
-  return { body, contentType: "text/plain; charset=utf-8", successCount: lines.length, skipped: clientSkipped(proxies, lines) };
-}
-
-function quan(proxies) {
-  const result = quanx(proxies);
-  const body = result.body.replace("[server_local]", "[server]").replace("[filter_local]", "[filter]");
-  return Object.assign({}, result, { body });
-}
-
 function base64UriList(uris) {
   const body = uris.length ? Buffer.from(uris.join("\n") + "\n", "utf8").toString("base64") : "";
   return { body, contentType: "text/plain; charset=utf-8", successCount: uris.length, skipped: 0 };
-}
-
-function uriByScheme(uris, scheme, total) {
-  const lines = uris.filter((uri) => uri.startsWith(scheme + "://"));
-  return { body: lines.join("\n") + (lines.length ? "\n" : ""), contentType: "text/plain; charset=utf-8", successCount: lines.length, skipped: Math.max(0, Number(total || 0) - lines.length) };
-}
-
-function sssub(uris, total) {
-  const lines = uris.filter((uri) => uri.startsWith("ss://"));
-  return { body: lines.length ? Buffer.from(lines.join("\n") + "\n", "utf8").toString("base64") : "", contentType: "text/plain; charset=utf-8", successCount: lines.length, skipped: Math.max(0, Number(total || 0) - lines.length) };
-}
-
-function ssd(proxies) {
-  const servers = proxies.filter((proxy) => proxy.type === "ss").map((proxy) => ({
-    server: proxy.server,
-    port: proxy.port,
-    encryption: proxy.cipher || "aes-128-gcm",
-    password: proxy.password || "",
-    remarks: clientName(proxy),
-  }));
-  const payload = { airport: "KNS", port: 1, encryption: "aes-128-gcm", password: "kns", servers };
-  return { body: servers.length ? "ssd://" + Buffer.from(JSON.stringify(payload), "utf8").toString("base64") : "", contentType: "text/plain; charset=utf-8", successCount: servers.length, skipped: proxies.length - servers.length };
 }
 
 function renderSubscription(prepared, format) {
@@ -618,11 +559,7 @@ function renderSubscription(prepared, format) {
     }
     case "loon": return clientResult(loon(proxies));
     case "surge": return clientResult(surge(proxies, true));
-    case "surfboard": return clientResult(surge(proxies, false));
-    case "quanx": return clientResult(quanx(proxies));
-    case "quan": return clientResult(quan(proxies));
-    case "stash":
-    case "mellow": {
+    case "stash": {
       const usable = proxies.filter((proxy) => proxy.network !== "xhttp");
       return { body: mihomo(usable, false), contentType: "application/yaml; charset=utf-8", successCount: usable.length, skippedCount: skippedCount + proxies.length - usable.length };
     }
@@ -632,12 +569,6 @@ function renderSubscription(prepared, format) {
     }
     case "v2rayn":
     case "v2rayng": return clientResult(base64UriList(uris));
-    case "ss": return clientResult(uriByScheme(uris, "ss", proxies.length));
-    case "sssub": return clientResult(sssub(uris, proxies.length));
-    case "ssd": return clientResult(ssd(proxies));
-    case "trojan": return clientResult(uriByScheme(uris, "trojan", proxies.length));
-    case "vless": return clientResult(uriByScheme(uris, "vless", proxies.length));
-    case "hysteria2": return clientResult(uriByScheme(uris, "hysteria2", proxies.length));
     default: throw new Error("Unsupported subscription format.");
   }
 }
