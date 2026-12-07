@@ -36,7 +36,7 @@ KNS 原生订阅格式为 `v2rayn`、`v2rayng`、`singbox-full`、`mihomo-full`�
 | `machine.discover` | `machineUuid`, `idempotencyKey` | `202` 单机只读扫描任务；管理页不要求输入 2FA；结果和可纳入节点直接显示在机器卡片中，不含节点凭据 |
 | `machine.install.check` | `machineUuid`, `idempotencyKey` | 安装前只读核查，要求在线、已授权且 Runtime 空闲；返回 `machine.discover` Job，带 `installPreflight:true`。先检查旧变更任务终止证据，再派发只读扫描。无法确认旧任务时返回 `200`、`ok:false` 和失败 Job；成功派发返回 `202`，相同核查正在执行时复用 Job |
 | `runtime.script.update` | `machineUuid`, `confirm:true`, `idempotencyKey`, 可选 `twoFactorCode` | `202` 更新 OneBox 管理脚本；要求在线、已授权、30 分钟内扫描发现 OneBox、配置 HTTPS 回调并且共享 Runtime 空闲。从 OneBox `main` 下载最新脚本并校验结构与语法，并检查 Agent、一次性回调和远端脚本版本/摘要 |
-| `runtime.kernel.update` | `machineUuid`, `version:"latest"`, `confirm:true`, `idempotencyKey`, 可选 `twoFactorCode` | `202` 独立升级 sing-box 稳定版内核；影响该机全部 KNS 节点，保持升级前运行/停止状态；以 Agent、一次性回调、内核版本和服务状态双重核验 |
+| `runtime.kernel.update` | `machineUuid`, `version:"latest"`, 可选 `engine`（`sing-box` 默认，或 `xray`；`xray` 要求探针已安装 Xray），`confirm:true`, `idempotencyKey`, 可选 `twoFactorCode` | `202` 独立升级 sing-box 或 Xray 稳定版内核；影响该机全部 KNS 节点，保持升级前运行/停止状态；以 Agent、一次性回调、内核版本和服务状态双重核验 |
 | `machine.import` | `machineUuid`, `legacyTag`, `confirm:true`, `idempotencyKey`, 可选 `name`, `endpointHost`, `externalPort` | `202` 接管任务；迁移入站 tag 并重载共享 sing-box 服务，通过一次性 HTTPS 回调登记节点和凭据；默认按协议、机器名和公网端口命名 |
 | `settings.update` | `publicBaseUrl`（HTTPS），可选 `converterUrl`（留空关闭或 HTTPS `/sub` URL）, `converterTarget`（见支持列表）, `privateSite` | 更新回调、订阅转换和私有地址设置；HTTP SubConverter 地址拒绝 |
 | `install` | `machineUuid`, `protocol`, `listenPort`, `listenAddress`, `options`, 可选 `name`, `tags`, `endpointHost`, `externalPort`, `idempotencyKey`, `confirm:true`, `twoFactorCode` | `202` job |

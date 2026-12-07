@@ -8,6 +8,7 @@ This file records public releases. Private development history before the first 
 - The default template's listen port can be left empty (or `0`): each new probe then gets its own random high port (20000-59999) that avoids ports already in use there. An explicit port still works, and existing templates keep theirs.
 - Subscription formats trimmed to the common ones: V2RayN, V2RayNG, sing-box full, Clash / Mihomo (full and provider), Shadowrocket, Stash, Loon, Surge and the URI list. Removed: Quantumult, Quantumult X, Surfboard, Mellow, SS, SSSub, SSD, Trojan / VLESS / Hysteria2 URI lists and sing-box outbounds. SubConverter targets were trimmed the same way.
 - New profiles and the first-run profile default to V2RayN, V2RayNG and sing-box full; the default `format` is sing-box full. Saved profiles lose removed formats on load (an empty profile gets the defaults) and a removed SubConverter default target falls back to Clash.
+- The panel can now upgrade the Xray kernel on its own ("升级 Xray 内核" next to the sing-box button, shown once Xray is installed). The request carries `engine: "xray"`, the callback and the probe version are checked against the Xray runtime, and the machine card shows the Xray version and service state. Refused when Xray is not installed.
 - Verified on a real Debian 13 probe with OneBox `1.0.16`: install, Xray XHTTP node, import, claim, reconfigure and remote uninstall all worked with working client connections, and the probe was cleaned up afterwards.
 
 ## [1.4.1] - 2026-12-07

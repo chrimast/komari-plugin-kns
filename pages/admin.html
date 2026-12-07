@@ -1746,10 +1746,11 @@
     catch(error){setMachineStatus(machine.uuid,error.message,"error");}
   }
 
-  async function upgradeOneBoxKernel(machine) {
-    const values=await askOperation({title:"升级 sing-box 内核",description:"将这台探针的共享 sing-box Runtime 升级到最新稳定版。升级会备份内核与配置、校验新配置并短暂重启服务；失败时 OneBox 会尝试恢复旧内核、配置和原运行状态。若服务原本停止，升级后仍保持停止。该操作影响此探针上的全部 OneBox 节点。",focusConfirm:true,confirmLabel:"升级共享内核",danger:true});
+  async function upgradeOneBoxKernel(machine,engine="sing-box") {
+    const label=engine==="xray"?"Xray":"sing-box";
+    const values=await askOperation({title:"升级 "+label+" 内核",description:"将这台探针的 "+label+" 内核升级到最新稳定版。升级会备份内核与配置、校验新配置并短暂重启服务；失败时 OneBox 会尝试恢复旧内核、配置和原运行状态。若服务原本停止，升级后仍保持停止。该操作影响此探针上的全部 OneBox 节点。",focusConfirm:true,confirmLabel:"升级共享内核",danger:true});
     if(!values)return;
-    try{const result=await postAction({action:"runtime.kernel.update",machineUuid:machine.uuid,version:"latest",confirm:true,idempotencyKey:idempotencyKey()});setMachineStatus(machine.uuid,"内核升级任务已提交；机器上全部节点可能短暂重连。等待升级和服务状态核验。"+(result.job&&result.job.id?" 任务编号 "+result.job.id:""),"muted");await refresh();}
+    try{const result=await postAction({action:"runtime.kernel.update",machineUuid:machine.uuid,version:"latest",engine,confirm:true,idempotencyKey:idempotencyKey()});setMachineStatus(machine.uuid,"内核升级任务已提交；机器上全部节点可能短暂重连。等待升级和服务状态核验。"+(result.job&&result.job.id?" 任务编号 "+result.job.id:""),"muted");await refresh();}
     catch(error){setMachineStatus(machine.uuid,error.message,"error");}
   }
 
@@ -2000,7 +2001,7 @@
       const updatePolicyPreview=()=>{const previewMachine=Object.assign({},machine,{policy:{addressMode:mode.value,manualAddress:manual.value.trim(),ddnsHostname:ddns.value.trim()}});const hosts=machineEndpointHosts(previewMachine);policyPreview.textContent="连接地址预览："+(hosts.length?hosts.map(formatEndpointHost).join(" / "):"所选地址族没有可用地址")+"。手动地址优先于 DDNS；保存后仍需等待同步及真实网络检测。";};
       for(const field of [mode,manual,ddns])field.addEventListener("input",updatePolicyPreview);updatePolicyPreview();
       advanced.append(controls,policyPreview);
-      if(machine.runtimeStatus){const runtime=machine.runtimeStatus;advanced.append(el("p","管理脚本 "+(runtime.oneboxScriptVersion||"未知")+" · sing-box "+(runtime.singBoxVersion||"未知")+" · 服务 "+(runtime.serviceState||"未知"),"small muted"));const scannedAt=Date.parse(machine.discoveredAt||"");const scanFresh=Number.isFinite(scannedAt)&&scannedAt<=Date.now()&&Date.now()-scannedAt<=30*60*1000;const scriptUpdate=actionButton("更新 OneBox 管理工具",()=>updateOneBoxScript(machine));const kernelUpdate=actionButton("升级 sing-box 内核",()=>upgradeOneBoxKernel(machine),"danger");for(const button of [scriptUpdate,kernelUpdate])button.disabled=!machineInstallAllowed(machine)||!scanFresh||state.settings.setupComplete!==true;scriptUpdate.title=scanFresh?"更新整台机器的管理工具":"请重新扫描机器后再升级";kernelUpdate.title=scriptUpdate.title;advanced.append(el("p","两项操作分别更新管理工具和共享内核；内核升级会短暂重启机器上的所有节点。","small muted"),scriptUpdate,kernelUpdate);}
+      if(machine.runtimeStatus){const runtime=machine.runtimeStatus;advanced.append(el("p","管理脚本 "+(runtime.oneboxScriptVersion||"未知")+" · sing-box "+(runtime.singBoxVersion||"未知")+" · 服务 "+(runtime.serviceState||"未知")+(runtime.xrayVersion?" · Xray "+runtime.xrayVersion+" · 服务 "+(runtime.xrayServiceState||"未知"):""),"small muted"));const scannedAt=Date.parse(machine.discoveredAt||"");const scanFresh=Number.isFinite(scannedAt)&&scannedAt<=Date.now()&&Date.now()-scannedAt<=30*60*1000;const scriptUpdate=actionButton("更新 OneBox 管理工具",()=>updateOneBoxScript(machine));const kernelUpdate=actionButton("升级 sing-box 内核",()=>upgradeOneBoxKernel(machine),"danger");const xrayUpdate=runtime.xrayVersion?actionButton("升级 Xray 内核",()=>upgradeOneBoxKernel(machine,"xray"),"danger"):null;for(const button of [scriptUpdate,kernelUpdate,xrayUpdate].filter(Boolean))button.disabled=!machineInstallAllowed(machine)||!scanFresh||state.settings.setupComplete!==true;scriptUpdate.title=scanFresh?"更新整台机器的管理工具":"请重新扫描机器后再升级";kernelUpdate.title=scriptUpdate.title;if(xrayUpdate)xrayUpdate.title=scriptUpdate.title;advanced.append(el("p","管理工具和各内核分别更新；内核升级会短暂重启使用该内核的所有节点。","small muted"),scriptUpdate,kernelUpdate,...(xrayUpdate?[xrayUpdate]:[]));}
       if(machine.autoProvision)advanced.append(el("p","新机器自动安装状态："+machine.autoProvision.state+" · "+(machine.autoProvision.message||""),machine.autoProvision.state==="failed"?"error small":"muted small"));
       card.append(advanced);restoreMachineExpansion(card,machine.uuid);host.append(card);
     }

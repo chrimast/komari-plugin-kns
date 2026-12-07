@@ -1535,16 +1535,21 @@ function validateRuntimeStatus(value) {
   if (!["active", "inactive", "unknown"].includes(serviceState)) return null;
   const xray = Array.isArray(value.runtimes) ? value.runtimes.find((item) => item && item.engine === "xray" && item.id === "onebox-xray") : null;
   const xrayVersion = xray && /^\d+\.\d+\.\d+$/.test(String(xray.xrayVersion || "")) ? String(xray.xrayVersion) : "";
-  return { adapterVersion: ONEBOX_ADAPTER_VERSION, oneboxScriptVersion: scriptVersion || "unknown", oneboxScriptSha256: scriptSha256, singBoxVersion, serviceState, xrayVersion };
+  const xrayServiceState = xray && ["active", "inactive", "unknown"].includes(String(xray.serviceState || "")) ? String(xray.serviceState) : "unknown";
+  return { adapterVersion: ONEBOX_ADAPTER_VERSION, oneboxScriptVersion: scriptVersion || "unknown", oneboxScriptSha256: scriptSha256, singBoxVersion, serviceState, xrayVersion, xrayServiceState };
 }
 
 function validateRuntimeCallback(job, body) {
-  if (!body || body.schema !== 1 || body.status !== "succeeded" || body.jobId !== job.id || body.machineUuid !== job.machineUuid || !body.runtime || body.runtime.engine !== "sing-box" || body.runtime.id !== "onebox-main" || body.artifactVersion !== ONEBOX_ADAPTER_VERSION || !Array.isArray(body.instances) || body.instances.length !== 0) fail("invalid_callback", "运行时升级回调结构或任务身份无效。", 400);
+  if (!body || body.schema !== 1 || body.status !== "succeeded" || body.jobId !== job.id || body.machineUuid !== job.machineUuid || !body.runtime || body.runtime.engine !== runtimeEngineFor(job.runtimeId) || body.runtime.id !== (job.runtimeId || "onebox-main") || body.artifactVersion !== ONEBOX_ADAPTER_VERSION || !Array.isArray(body.instances) || body.instances.length !== 0) fail("invalid_callback", "运行时升级回调结构或任务身份无效。", 400);
   const result = body.operationResult;
   if (!result || typeof result !== "object" || Array.isArray(result)) fail("invalid_callback", "运行时升级回调缺少结果。", 400);
   if (job.action === "runtime.script.update") {
     if (result.type !== "script_update" || !/^\d+\.\d+\.\d+$/.test(String(result.version || "")) || !/^[0-9a-f]{64}$/.test(String(result.scriptSha256 || "")) || !/^[0-9a-f]{64}$/.test(String(result.previousSha256 || "")) || typeof result.changed !== "boolean") fail("invalid_callback", "OneBox 管理脚本升级回调与固定产物不匹配。", 400);
     return { type: "script_update", version: result.version, previousSha256: result.previousSha256, scriptSha256: result.scriptSha256, changed: result.changed };
+  }
+  if (job.runtimeId === "onebox-xray") {
+    if (result.type !== "kernel_update" || result.requestedVersion !== "latest" || !/^\d+\.\d+\.\d+$/.test(String(result.previousVersion || "")) || !/^\d+\.\d+\.\d+$/.test(String(result.xrayVersion || "")) || !["active", "inactive"].includes(result.serviceState)) fail("invalid_callback", "Xray 内核升级回调字段无效。", 400);
+    return { type: "kernel_update", requestedVersion: "latest", previousVersion: result.previousVersion, xrayVersion: result.xrayVersion, serviceState: result.serviceState };
   }
   if (result.type !== "kernel_update" || result.requestedVersion !== "latest" || !/^\d+\.\d+\.\d+(?:[.-][A-Za-z0-9.-]+)?$/.test(String(result.previousVersion || "")) || !/^\d+\.\d+\.\d+(?:[.-][A-Za-z0-9.-]+)?$/.test(String(result.singBoxVersion || "")) || !["active", "inactive"].includes(result.serviceState)) fail("invalid_callback", "sing-box 内核升级回调字段无效。", 400);
   return { type: "kernel_update", requestedVersion: "latest", previousVersion: result.previousVersion, singBoxVersion: result.singBoxVersion, serviceState: result.serviceState };
@@ -1553,6 +1558,7 @@ function validateRuntimeCallback(job, body) {
 function runtimeUpgradeMatches(job, status, operationResult) {
   if (!status || !operationResult) return false;
   if (job.action === "runtime.script.update") return !!status.oneboxScriptSha256 && status.oneboxScriptVersion === operationResult.version && operationResult.scriptSha256 === status.oneboxScriptSha256;
+  if (job.runtimeId === "onebox-xray") return !!status.xrayVersion && status.xrayVersion === operationResult.xrayVersion && status.xrayServiceState === operationResult.serviceState && ["active", "inactive"].includes(status.xrayServiceState);
   return status.singBoxVersion === operationResult.singBoxVersion && status.serviceState === operationResult.serviceState && ["active", "inactive"].includes(status.serviceState);
 }
 
@@ -1564,6 +1570,7 @@ function runtimeUpgradeWasApplied(job, status) {
     return !previousSha256 || previousSha256 !== status.oneboxScriptSha256;
   }
   const previous = job.previousRuntimeStatus || {};
+  if (job.runtimeId === "onebox-xray") return /^\d+\.\d+\.\d+$/.test(String(previous.xrayVersion || "")) && !!status.xrayVersion && status.xrayVersion !== previous.xrayVersion;
   return typeof previous.singBoxVersion === "string" && previous.singBoxVersion !== "unknown" && status.singBoxVersion !== "unknown" && status.singBoxVersion !== previous.singBoxVersion;
 }
 
@@ -1821,9 +1828,9 @@ async function pollPendingJobs() {
         job.state = "succeeded"; job.updatedAt = now();
         job.message = job.action === "runtime.script.update"
           ? "OneBox 管理脚本已固定校验并更新；现有节点配置未修改。"
-          : "sing-box 内核已更新并核验；共享服务状态保持原样。";
+          : (job.runtimeId === "onebox-xray" ? "Xray 内核已更新并核验；服务状态保持原样。" : "sing-box 内核已更新并核验；共享服务状态保持原样。");
         closeJob(job); changed = true;
-        audit(state, null, "runtime.upgrade.succeeded", { jobId: job.id, action: job.action, machineUuid: job.machineUuid, previousVersion: job.callback.operationResult.previousVersion || "", version: job.callback.operationResult.version || job.callback.operationResult.singBoxVersion || "" });
+        audit(state, null, "runtime.upgrade.succeeded", { jobId: job.id, action: job.action, machineUuid: job.machineUuid, previousVersion: job.callback.operationResult.previousVersion || "", version: job.callback.operationResult.version || job.callback.operationResult.singBoxVersion || job.callback.operationResult.xrayVersion || "" });
         continue;
       }
       if (code !== 0) {
@@ -2023,7 +2030,7 @@ function createRuntimeUpgradeJob(state, req, action, machine, spec) {
   const tokenRecord = secrets.tokenRecord(token);
   const job = {
     id: randomId("job"), action, state: "authorized", machineUuid: machine.uuid, machineName: machine.name,
-    instanceId: "", protocol: "runtime", runtimeId: "onebox-main", idempotencyKey: safeText(spec.idempotencyKey, 256),
+    instanceId: "", protocol: "runtime", runtimeId: spec.engine === "xray" ? "onebox-xray" : "onebox-main", idempotencyKey: safeText(spec.idempotencyKey, 256),
     requestedVersion: action === "runtime.kernel.update" ? "latest" : "", expectedScriptSha256: "",
     expectedScriptVersion: "", previousRuntimeStatus: machine.runtimeStatus || null,
     callbackTokenSalt: tokenRecord.salt, callbackTokenHash: tokenRecord.hash, _callbackToken: token,
@@ -2850,10 +2857,13 @@ async function handleAction(req, res) {
     const hasOneBox = Array.isArray(machine.discoveredNodes) && machine.discoveredNodes.length > 0 || state.instances.some((item) => item.machineUuid === machine.uuid && !item.deletedAt);
     if (!hasOneBox || !Number.isFinite(scanAt) || Date.now() - scanAt > 30 * 60 * 1000) fail("runtime_scan_stale", "请先在 30 分钟内完成该探针的 OneBox 只读扫描，再发起升级。", 409);
     const version = String(body.version || "latest");
-    if (action === "runtime.kernel.update" && version !== "latest") fail("invalid_upgrade_version", "KNS 仅支持升级到最新稳定版 sing-box。", 400);
+    const engine = body.engine == null || body.engine === "" ? "sing-box" : String(body.engine);
+    if (!["sing-box", "xray"].includes(engine) || (engine === "xray" && action !== "runtime.kernel.update")) fail("invalid_upgrade_engine", "内核升级目标只能是 sing-box 或 xray。", 400);
+    if (action === "runtime.kernel.update" && version !== "latest") fail("invalid_upgrade_version", "KNS 仅支持升级到最新稳定版内核。", 400);
+    if (engine === "xray" && !(machine.runtimeStatus && machine.runtimeStatus.xrayVersion)) fail("xray_not_installed", "该探针尚未安装 Xray 内核，请先安装 VLESS XHTTP Reality 节点。", 409);
     const idempotencyKey = safeText(body.idempotencyKey || "", 256);
     if (!idempotencyKey) fail("idempotency_key_required", "每次 OneBox 运行时升级都必须提供 idempotencyKey。", 400);
-    const requestHash = crypto.createHash("sha256").update(JSON.stringify({ action, machineUuid: machine.uuid, target: action === "runtime.kernel.update" ? version : "main" })).digest("hex");
+    const requestHash = crypto.createHash("sha256").update(JSON.stringify({ action, machineUuid: machine.uuid, target: action === "runtime.kernel.update" ? engine + ":" + version : "main" })).digest("hex");
     const prior = state.jobs.find((item) => item.machineUuid === machine.uuid && item.action === action && item.idempotencyKey === idempotencyKey);
     if (prior) {
       if (prior.requestHash !== requestHash) fail("idempotency_conflict", "相同 idempotencyKey 已用于不同的 OneBox 升级目标。", 409);
@@ -2862,9 +2872,9 @@ async function handleAction(req, res) {
     requireConfirmedDispatch(state, machine.uuid);
     const conflict = state.jobs.find((item) => item.machineUuid === machine.uuid && isOneboxRuntimeId(item.runtimeId) && ["authorized", "dispatched", "running", "verifying"].includes(item.state));
     if (conflict) fail("runtime_busy", "该探针的共享 OneBox Runtime 仍有未完成任务。", 409);
-    const spec = { idempotencyKey, requestHash, version, twoFactorCode: body.twoFactorCode };
+    const spec = { idempotencyKey, requestHash, version, engine, twoFactorCode: body.twoFactorCode };
     const { job, params } = createRuntimeUpgradeJob(state, req, action, machine, spec);
-    audit(state, req, "runtime.upgrade.authorized", { jobId: job.id, action, machineUuid: machine.uuid, target: action === "runtime.kernel.update" ? "latest-stable" : "main" });
+    audit(state, req, "runtime.upgrade.authorized", { jobId: job.id, action, machineUuid: machine.uuid, target: action === "runtime.kernel.update" ? "latest-stable-" + engine : "main" });
     save(state);
     const submitted = await finishDispatch(job, params);
     return json(res, 202, { ok: !["failed", "cancelled"].includes(submitted.state), job: safeJob(submitted) });
