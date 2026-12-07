@@ -683,7 +683,7 @@ test("admin footer binds the running plugin version instead of a hardcoded 1.3.0
   assert.match(source, /id="checkPluginUpdate"/);
   assert.match(source, /action:"plugin.update.check"/);
   const context = vm.createContext({
-    state: { pluginVersion: "9.9.9", sourceUrl: "https://github.com/liuarui/komari-plugin-kns/tree/v9.9.9", settings: {}, backups: [] },
+    state: { pluginVersion: "9.9.9", sourceUrl: "https://github.com/chrimast/komari-plugin-kns/tree/v9.9.9", settings: {}, backups: [] },
     $: (id) => context.nodes[id] || (context.nodes[id] = { id, textContent: "", href: "", value: "", checked: false, replaceChildren() {}, disabled: false }),
     nodes: {},
     el: (tag, text) => ({ tag, text }),
@@ -694,7 +694,7 @@ test("admin footer binds the running plugin version instead of a hardcoded 1.3.0
   vm.runInContext(source.slice(start, end), context);
   context.renderSettings();
   assert.equal(context.nodes.pluginVersionLabel.textContent, "Komari KNS v9.9.9");
-  assert.equal(context.nodes.pluginSourceLink.href, "https://github.com/liuarui/komari-plugin-kns/tree/v9.9.9");
+  assert.equal(context.nodes.pluginSourceLink.href, "https://github.com/chrimast/komari-plugin-kns/tree/v9.9.9");
   assert.equal(context.nodes.runningVersion.textContent, "当前运行版本 v9.9.9");
 });
 

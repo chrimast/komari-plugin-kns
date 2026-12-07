@@ -601,7 +601,7 @@
     <div class="card"><h2>审计日志</h2><p id="auditRetention" class="muted small"></p><div class="table-wrap"><table><thead><tr><th>时间</th><th>操作者</th><th>动作</th><th>详情</th></tr></thead><tbody id="auditRows"></tbody></table></div><button id="auditOlder" type="button" hidden>加载更早记录</button></div>
     <div class="card"><h2>兼容性与运行限制</h2><p id="compatibility" class="muted">该插件依赖 Komari MoeJS 插件路由、定时任务、admin:listClients、common:getNodesLatestStatus、admin:exec 和 admin:getSpecificTaskResult。最终需在目标 Komari Server/Agent 版本实测。</p></div>
   </section>
-    <footer class="muted small"><span id="pluginVersionLabel">Komari KNS</span> · <a id="pluginSourceLink" href="https://github.com/liuarui/komari-plugin-kns" target="_blank" rel="noopener">源码</a> · <a href="https://www.gnu.org/licenses/agpl-3.0.html" target="_blank" rel="noopener">GNU AGPL v3.0-only</a></footer>
+    <footer class="muted small"><span id="pluginVersionLabel">Komari KNS</span> · <a id="pluginSourceLink" href="https://github.com/chrimast/komari-plugin-kns" target="_blank" rel="noopener">源码</a> · <a href="https://www.gnu.org/licenses/agpl-3.0.html" target="_blank" rel="noopener">GNU AGPL v3.0-only</a></footer>
   </div>
 </main>
 <dialog id="profileDrawer" class="profile-drawer" aria-labelledby="profileDrawerTitle">
@@ -2480,7 +2480,7 @@
   }
   function renderPluginVersion(){
     const version=String((state&&state.pluginVersion)||"").trim();
-    const source=String((state&&state.sourceUrl)||("https://github.com/liuarui/komari-plugin-kns"+(version?"/tree/v"+version:"")));
+    const source=String((state&&state.sourceUrl)||("https://github.com/chrimast/komari-plugin-kns"+(version?"/tree/v"+version:"")));
     const label=version?"Komari KNS v"+version:"Komari KNS（版本未知）";
     if($("runningVersion"))$("runningVersion").textContent=version?"当前运行版本 v"+version:"尚未读取到运行版本";
     if($("pluginVersionLabel"))$("pluginVersionLabel").textContent=label;

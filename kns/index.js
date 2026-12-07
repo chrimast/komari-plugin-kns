@@ -12,7 +12,7 @@ const PLUGIN_VERSION = require("../komari-plugin.json").version;
 
 const API = "/api/kns";
 const LEGACY_API = "/api/onebox-bridge";
-const SOURCE_URL = "https://github.com/liuarui/komari-plugin-kns/tree/v" + PLUGIN_VERSION;
+const SOURCE_URL = "https://github.com/chrimast/komari-plugin-kns/tree/v" + PLUGIN_VERSION;
 const INSTALLER_URL = "https://raw.githubusercontent.com/chrimast/onebox/e09309c2bc38108e51496cef13c418e8b3f51640/install.sh";
 const INSTALLER_SHA256 = "a315c0e5e860df7d9ce3464d7330a2a29a5f207443405b12e9ba84bba4e5b570";
 const ONEBOX_SCRIPT_VERSION = "1.0.13";
@@ -2187,7 +2187,7 @@ async function handleAction(req, res) {
     try {
       const controller = typeof AbortController === "function" ? new AbortController() : null;
       const timer = controller ? setTimeout(() => controller.abort(), 8000) : null;
-      const response = await fetch("https://api.github.com/repos/liuarui/komari-plugin-kns/releases/latest", {
+      const response = await fetch("https://api.github.com/repos/chrimast/komari-plugin-kns/releases/latest", {
         headers: { accept: "application/vnd.github+json", "user-agent": "komari-plugin-kns/" + current },
         signal: controller && controller.signal,
       });
@@ -2195,7 +2195,7 @@ async function handleAction(req, res) {
       if (!response || !response.ok) fail("update_check_failed", "无法检查更新：GitHub 返回 HTTP " + (response && response.status || "未知") + "。", 502);
       const payload = await response.json();
       latest = String(payload.tag_name || payload.name || "").replace(/^v/i, "");
-      latestUrl = String(payload.html_url || "https://github.com/liuarui/komari-plugin-kns/releases");
+      latestUrl = String(payload.html_url || "https://github.com/chrimast/komari-plugin-kns/releases");
       publishedAt = String(payload.published_at || "");
       if (!latest) fail("update_check_failed", "无法检查更新：GitHub 未返回有效版本号。", 502);
     } catch (error) {
@@ -3370,7 +3370,7 @@ async function downloadPluginUpdate(req, res) {
   const timer = controller ? setTimeout(() => controller.abort(), 30000) : null;
   const options = { headers: { accept: "application/vnd.github+json", "user-agent": "komari-plugin-kns/" + PLUGIN_VERSION }, signal: controller && controller.signal };
   try {
-    const latest = await fetch("https://api.github.com/repos/liuarui/komari-plugin-kns/releases/latest", options);
+    const latest = await fetch("https://api.github.com/repos/chrimast/komari-plugin-kns/releases/latest", options);
     if (!latest || !latest.ok) fail("update_download_failed", "无法获取 GitHub 最新发布信息。", 502);
     const release = await latest.json();
     if (String(release.tag_name || "") !== "v" + version || release.draft || release.prerelease) fail("update_version_changed", "最新发布版本已变化，请重新检查更新。", 409);
@@ -3378,7 +3378,7 @@ async function downloadPluginUpdate(req, res) {
     const archive = assets.find((item) => item && item.name === "onebox-bridge.zip" && item.state === "uploaded");
     const checksumAsset = assets.find((item) => item && item.name === "onebox-bridge.zip.sha256" && item.state === "uploaded");
     if (!archive || !Number.isSafeInteger(archive.size) || archive.size < 4 || archive.size > 8 * 1024 * 1024 || !checksumAsset || !Number.isSafeInteger(checksumAsset.size) || checksumAsset.size < 1 || checksumAsset.size > 512) fail("update_package_invalid", "发布页的更新包或校验文件缺失，或大小无效。", 502);
-    const base = "https://github.com/liuarui/komari-plugin-kns/releases/download/v" + version + "/";
+    const base = "https://github.com/chrimast/komari-plugin-kns/releases/download/v" + version + "/";
     const checksumResponse = await fetch(base + "onebox-bridge.zip.sha256", options);
     if (!checksumResponse || !checksumResponse.ok) fail("update_download_failed", "无法下载更新校验文件。", 502);
     const checksumText = await checksumResponse.text();

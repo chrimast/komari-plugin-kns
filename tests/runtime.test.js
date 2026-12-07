@@ -720,7 +720,7 @@ test("publicState reports the running plugin version and source URL", (t) => {
   const version = require("../komari-plugin.json").version;
   const published = api.publicState(store.read());
   assert.equal(published.pluginVersion, version);
-  assert.equal(published.sourceUrl, "https://github.com/liuarui/komari-plugin-kns/tree/v" + version);
+  assert.equal(published.sourceUrl, "https://github.com/chrimast/komari-plugin-kns/tree/v" + version);
 });
 
 test("plugin.update.check only flags GitHub latest when it is a newer SemVer", async (t) => {
@@ -733,7 +733,7 @@ test("plugin.update.check only flags GitHub latest when it is a newer SemVer", a
     { tag: "v9.9.9", available: true },
   ];
   for (const item of cases) {
-    global.fetch = async () => ({ ok: true, json: async () => ({ tag_name: item.tag, html_url: "https://github.com/liuarui/komari-plugin-kns/releases/tag/" + item.tag }) });
+    global.fetch = async () => ({ ok: true, json: async () => ({ tag_name: item.tag, html_url: "https://github.com/chrimast/komari-plugin-kns/releases/tag/" + item.tag }) });
     const { api, store } = runtime(t, { call() { throw new Error("update check must not call Komari RPC"); } });
     const state = store.read();
     state.settings.setupComplete = true;
@@ -755,9 +755,9 @@ test("plugin.update.check reports GitHub latest without installing", async (t) =
   const originalFetch = global.fetch;
   t.after(() => { global.fetch = originalFetch; });
   global.fetch = async (url, options) => {
-    assert.match(String(url), /repos\/liuarui\/komari-plugin-kns\/releases\/latest/);
+    assert.match(String(url), /repos\/chrimast\/komari-plugin-kns\/releases\/latest/);
     assert.equal(options.headers.accept, "application/vnd.github+json");
-    return { ok: true, json: async () => ({ tag_name: "v9.9.9", html_url: "https://github.com/liuarui/komari-plugin-kns/releases/tag/v9.9.9", published_at: "2026-11-09T00:00:00Z" }) };
+    return { ok: true, json: async () => ({ tag_name: "v9.9.9", html_url: "https://github.com/chrimast/komari-plugin-kns/releases/tag/v9.9.9", published_at: "2026-11-09T00:00:00Z" }) };
   };
   const { api, store } = runtime(t, { call() { throw new Error("update check must not call Komari RPC"); } });
   const state = store.read();

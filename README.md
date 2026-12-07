@@ -4,7 +4,7 @@ Komari KNS 是 Komari 的节点管理与订阅插件。你可以在一个页面�
 
 <div align="center">
 
-<a href="https://github.com/liuarui/komari-plugin-kns/releases"><img alt="最新 Release" src="https://img.shields.io/github/v/release/liuarui/komari-plugin-kns?display_name=tag&sort=semver&style=flat-square"></a>
+<a href="https://github.com/chrimast/komari-plugin-kns/releases"><img alt="最新 Release" src="https://img.shields.io/github/v/release/chrimast/komari-plugin-kns?display_name=tag&sort=semver&style=flat-square"></a>
 <a href="docs/compatibility-matrix.md"><img alt="Komari manifest 最低版本 1.4.3" src="https://img.shields.io/badge/Komari-manifest%20%3E%3D1.4.3-16a085?style=flat-square"></a>
 <a href="LICENSE"><img alt="AGPL 3.0 only" src="https://img.shields.io/badge/License-AGPL--3.0--only-f39c12?style=flat-square&logo=gnu&logoColor=white"></a>
 <a href="https://github.com/liuarui/onebox"><img alt="OneBox Adapter 1.9.0" src="https://img.shields.io/badge/OneBox%20Adapter-1.9.0-6f42c1?style=flat-square&logo=linux&logoColor=white"></a>
@@ -33,7 +33,7 @@ flowchart LR
 <a id="install-node"></a>
 ## 🚀 快速开始
 
-1. 从 [GitHub Releases](https://github.com/liuarui/komari-plugin-kns/releases) 安装插件包并在 Komari 中启用。
+1. 从 [GitHub Releases](https://github.com/chrimast/komari-plugin-kns/releases) 安装插件包并在 Komari 中启用。
 2. 首次打开时填写探针可访问的 Komari HTTPS 地址。
 3. 在安装向导勾选已授权的在线机器，自动只读核查后选择协议并确认安装。
 4. 创建订阅档案并选择客户端格式，核对机器、协议和节点筛选。
@@ -114,9 +114,9 @@ KNS 的 state 和订阅快照以明文保存节点凭据、订阅 token 和派�
 <a id="project"></a>
 ## 📦 项目与许可
 
-- 当前正式版本见 [GitHub Releases](https://github.com/liuarui/komari-plugin-kns/releases)。变更记录见 [CHANGELOG](CHANGELOG.md)。
+- 当前正式版本见 [GitHub Releases](https://github.com/chrimast/komari-plugin-kns/releases)。变更记录见 [CHANGELOG](CHANGELOG.md)。
 - 许可： [GNU AGPL v3.0-only](LICENSE)。
-- 插件安装包可从 [GitHub Releases](https://github.com/liuarui/komari-plugin-kns/releases) 下载。
+- 插件安装包可从 [GitHub Releases](https://github.com/chrimast/komari-plugin-kns/releases) 下载。
 
 ## 📚 文档
 

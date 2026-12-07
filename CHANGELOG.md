@@ -9,6 +9,7 @@ This file records public releases. Private development history before the first 
 - Validate callbacks per runtime engine: wrong engine, XHTTP transport, padding and encryption strings are rejected. Reconfiguring cannot move an instance between runtimes.
 - Subscriptions: URI (`type=xhttp&mode&path&extra&encryption`), V2RayN/V2RayNG and Mihomo/Stash carry the node. sing-box, Loon, Quantumult X, Surge/Surfboard and Shadowrocket skip it because they cannot represent XHTTP with VLESS Encryption, and the skipped count is reported.
 - Xray nodes cannot be imported or claimed yet.
+- Plugin update checks and downloads now read releases from `chrimast/komari-plugin-kns`.
 
 ## [1.3.5] - 2026-11-20
 
