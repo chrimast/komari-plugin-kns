@@ -5,6 +5,7 @@ This file records public releases. Private development history before the first 
 ## [1.4.1] - 2026-12-07
 
 - Existing Xray VLESS XHTTP Reality nodes can now be scanned, imported and claimed. A claimed node keeps its UUID, Reality keys, path and VLESS Encryption, is renamed to `kns-<id>`, and its mode, path, padding and encryption are recorded so a later reconfigure starts from the real settings. Multi-user nodes, other transports and nodes without saved keys are listed with the reason they cannot be imported.
+- First-run setup and the settings page now let you choose the default template by hand: protocol (VLESS + Reality, VLESS XHTTP Reality, Hysteria2, AnyTLS) and its options (vision flow; XHTTP mode, path, padding, VLESS Encryption and its authentication; SNI for Hysteria2 and AnyTLS). The kernel follows the protocol (XHTTP uses Xray, the others sing-box), and a mismatching `engine` is rejected. Options are validated by the same rules as a manual install, and a probe discovered later is installed with exactly this template. Existing installations keep their VLESS + Reality template.
 - Pin OneBox `1.0.15` (adapter `1.9.0`) from `chrimast/onebox` commit `14cde9e` with SHA-256 `018335c8e188a6baf91be4b3752ef5daafec94ddc07eab14ffb48b7464fde8e8`. This OneBox release also adds an interactive Xray menu.
 
 ## [1.4.0] - 2026-12-07

@@ -688,6 +688,7 @@ test("admin footer binds the running plugin version instead of a hardcoded 1.3.0
     nodes: {},
     el: (tag, text) => ({ tag, text }),
     safeConverterUrlInput: (value) => value || "",
+    renderDefaultNodeFields() {},
   });
   const start = source.indexOf("  function renderSettings(){");
   const end = source.indexOf("  function renderAudit(){");

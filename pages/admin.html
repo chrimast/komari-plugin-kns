@@ -582,7 +582,7 @@
       <h2 id="setupTitle">首次配置</h2>
       <div class="wizard-progress"><span data-setup-progress="1">1. 连接地址</span><span data-setup-progress="2">2. 默认模板与授权</span><span data-setup-progress="3">3. 核对并完成</span></div>
       <section id="setupStep1" class="setup-steps"><label>机器可访问的 Komari HTTPS 地址<input id="setupPublicBaseUrl" type="url" placeholder="https://komari.example.com" required></label><p class="small muted">填写机器可以访问的地址，不要使用浏览器本机地址。格式检查不代表探针已验证可达。</p></section>
-      <section id="setupStep2" class="setup-steps" hidden><div class="grid"><label>默认协议<input value="VLESS + Reality" disabled></label><label>默认监听端口<input id="setupDefaultPort" type="number" min="1" max="65535" value="443" required></label><label>服务监听地址<select id="setupDefaultAddress"><option value="::">双栈通配 ::</option><option value="0.0.0.0">IPv4 通配 0.0.0.0</option></select></label></div><p class="small muted">SNI 由 OneBox 自动优选；模板只影响之后的新探针，既有节点不变。</p><label><input id="setupAutoProvision" type="checkbox">之后首次发现的新探针自动部署默认节点</label><p class="notice small">开启后会在新探针上运行固定校验的 OneBox 安装器，可能修改代理配置与防火墙。首次同步的已有探针只建立基线，不会批量安装。</p><label id="setupAutoProvisionConfirmLabel" hidden><input id="setupAutoProvisionConfirm" type="checkbox">我明确授权之后新发现的探针自动运行安装任务</label></section>
+      <section id="setupStep2" class="setup-steps" hidden><div class="grid"><label>默认协议<select id="setupDefaultProtocol"><option value="vless">VLESS + Reality（sing-box）</option><option value="vless-xhttp">VLESS XHTTP Reality（Xray）</option><option value="hysteria2">Hysteria2（sing-box）</option><option value="anytls">AnyTLS（sing-box）</option></select></label><label>默认监听端口<input id="setupDefaultPort" type="number" min="1" max="65535" value="443" required></label><label>服务监听地址<select id="setupDefaultAddress"><option value="::">双栈通配 ::</option><option value="0.0.0.0">IPv4 通配 0.0.0.0</option></select></label></div><div id="setupDefaultOptions" class="grid"></div><p class="small muted">内核随协议自动决定：VLESS XHTTP Reality 使用 Xray，其余使用 sing-box。VLESS 的 SNI 由 OneBox 自动优选；Hysteria2 与 AnyTLS 需填写 SNI。模板只影响之后的新探针，既有节点不变。</p><label><input id="setupAutoProvision" type="checkbox">之后首次发现的新探针自动部署默认节点</label><p class="notice small">开启后会在新探针上运行固定校验的 OneBox 安装器，可能修改代理配置与防火墙。首次同步的已有探针只建立基线，不会批量安装。</p><label id="setupAutoProvisionConfirmLabel" hidden><input id="setupAutoProvisionConfirm" type="checkbox">我明确授权之后新发现的探针自动运行安装任务</label></section>
       <section id="setupStep3" class="setup-steps" hidden><div id="setupReview" class="setup-summary"></div><p class="small muted">完成时先同步探针；同步失败会保留此表单并停止初始化。随后会创建默认订阅并显示链接；以后可在订阅页再次查看。</p></section>
       <p id="setupStatus" class="status muted" role="status"></p>
       <div class="actions"><button id="setupCancel" type="button" class="secondary">稍后配置</button><button id="setupBack" type="button" class="secondary" hidden>上一步</button><button id="setupNext" type="button">下一步</button><button id="setupComplete" type="submit" hidden>同步探针并创建默认订阅</button></div>
@@ -596,7 +596,7 @@
   <section id="settings" class="panel">
     <div class="card"><h2>插件更新</h2><p class="muted small">检查官方发布的新版本，并在确认后安装。</p><div class="actions"><button id="checkPluginUpdate" class="secondary" type="button">检查更新</button><button id="installPluginUpdate" type="button" hidden>安装更新</button></div><p id="pluginUpdateStatus" class="status muted" role="status"></p></div>
     <div class="card"><h2>服务与转换设置</h2><div class="grid"><label>Komari HTTPS 公网地址<input id="publicBaseUrl" type="url" placeholder="https://monitor.example.com"></label><label>SubConverter 接口<input id="subconverterUrl" type="url" placeholder="留空关闭；https://converter.example.com/sub"></label><label>默认转换 target<select id="converterTarget"><option value="clash">Clash</option><option value="clashr">ClashR</option><option value="surge">Surge</option><option value="quan">Quantumult</option><option value="quanx">Quantumult X</option><option value="loon">Loon</option><option value="surfboard">Surfboard</option><option value="stash">Stash</option><option value="mellow">Mellow</option><option value="singbox">sing-box</option><option value="ss">SS</option><option value="ssd">SSD</option><option value="ssr">SSR</option><option value="sssub">SSSub</option><option value="v2ray">V2Ray</option><option value="v2rayn">V2RayN</option><option value="v2rayng">V2RayNG</option><option value="shadowrocket">Shadowrocket</option><option value="trojan">Trojan</option><option value="vless">VLESS</option><option value="hysteria2">Hysteria2</option><option value="mixed">Mixed</option></select></label><label><input id="privateSite" type="checkbox">允许发布私有 Endpoint（仅内网订阅）</label></div><p class="muted small">令牌创建或轮换后，可在订阅结果中选择客户端。Clash 可选默认、ACL4SSR 轻量或完整规则模板（由当前 SubConverter 服务提供）；转换端会跳过目标客户端无法表示的协议。</p><p class="notice">KNS 回调要求 HTTPS 公网地址。外部 SubConverter 会收到原始订阅 URI 与其中的凭据；默认不启用外部转换，仅提供 KNS 原生订阅。需要转换时请显式配置可信 HTTPS 转换器；留空可关闭，不支持 HTTP。旧版保存的 HTTP 地址会被忽略，按空值处理。</p><div class="actions"><button id="saveSettings">保存设置</button><span id="settingsStatus" class="status muted"></span></div><p class="small muted">OneBox 安装脚本固定到已审查的 Git commit 和 SHA256，不从可变 main 分支执行。</p><p id="installerPin" class="small"></p></div>
-    <div class="card"><h2>默认部署与新探针授权</h2><p class="muted">默认模板只应用于首次发现的新探针。自动部署默认关闭；已派发任务不受开关变化影响。</p><div class="grid"><label>默认监听端口<input id="defaultNodePort" type="number" min="1" max="65535"></label><label>默认服务监听地址<select id="defaultNodeAddress"><option value="::">双栈通配 ::</option><option value="0.0.0.0">IPv4 通配 0.0.0.0</option></select></label><label><input id="autoProvisionEnabled" type="checkbox">授权新探针自动部署</label></div><p id="autoProvisionStatus" class="small muted"></p><div class="actions"><button id="saveDefaultNode">保存默认部署设置</button></div></div>
+    <div class="card"><h2>默认部署与新探针授权</h2><p class="muted">默认模板只应用于首次发现的新探针。自动部署默认关闭；已派发任务不受开关变化影响。</p><div class="grid"><label>默认协议<select id="defaultNodeProtocol"><option value="vless">VLESS + Reality（sing-box）</option><option value="vless-xhttp">VLESS XHTTP Reality（Xray）</option><option value="hysteria2">Hysteria2（sing-box）</option><option value="anytls">AnyTLS（sing-box）</option></select></label><label>默认监听端口<input id="defaultNodePort" type="number" min="1" max="65535"></label><label>默认服务监听地址<select id="defaultNodeAddress"><option value="::">双栈通配 ::</option><option value="0.0.0.0">IPv4 通配 0.0.0.0</option></select></label><label><input id="autoProvisionEnabled" type="checkbox">授权新探针自动部署</label></div><div id="defaultNodeOptions" class="grid"></div><p id="autoProvisionStatus" class="small muted"></p><div class="actions"><button id="saveDefaultNode">保存默认部署设置</button></div></div>
     <div class="card"><h2>数据恢复</h2><p class="muted">每日保留 7 份状态和密钥备份。恢复前会校验状态与配对密钥；有未完成远程任务时会阻止维护。</p><div class="toolbar"><select id="backupSelect"></select><button id="restoreBackup" class="danger">预览并恢复所选备份</button><button id="exportState" class="secondary">导出加密备份</button><input id="importBackupFile" type="file" accept="application/json,.json"><button id="importBackup" class="danger">预检并导入加密备份</button></div></div>
     <div class="card"><h2>审计日志</h2><p id="auditRetention" class="muted small"></p><div class="table-wrap"><table><thead><tr><th>时间</th><th>操作者</th><th>动作</th><th>详情</th></tr></thead><tbody id="auditRows"></tbody></table></div><button id="auditOlder" type="button" hidden>加载更早记录</button></div>
     <div class="card"><h2>兼容性与运行限制</h2><p id="compatibility" class="muted">该插件依赖 Komari MoeJS 插件路由、定时任务、admin:listClients、common:getNodesLatestStatus、admin:exec 和 admin:getSpecificTaskResult。最终需在目标 Komari Server/Agent 版本实测。</p></div>
@@ -849,8 +849,8 @@
     if (profileCard) return "profile:" + profileCard.dataset.profileId;
     if (target.closest("#profileDrawer")) return profileDrawerScope;
     if (["publicBaseUrl","subconverterUrl","converterTarget","privateSite"].includes(target.id)) return "settings:connection";
-    if (["defaultNodePort","defaultNodeAddress","autoProvisionEnabled"].includes(target.id)) return "settings:defaults";
-    if (["setupPublicBaseUrl","setupDefaultPort","setupDefaultAddress","setupAutoProvision","setupAutoProvisionConfirm"].includes(target.id)) return "setup";
+    if (["defaultNodeProtocol","defaultNodePort","defaultNodeAddress","autoProvisionEnabled"].includes(target.id) || target.closest("#defaultNodeOptions")) return "settings:defaults";
+    if (["setupPublicBaseUrl","setupDefaultProtocol","setupDefaultPort","setupDefaultAddress","setupAutoProvision","setupAutoProvisionConfirm"].includes(target.id) || target.closest("#setupDefaultOptions")) return "setup";
     if (["installMachines","installMachineSearch","onlyAllowedMachines","protocolOptions","instanceName","listenAddress","entryMode","endpointHost","instanceTags"].includes(target.id) || target.matches("[data-protocol-select],[data-protocol-port],[data-protocol-sni],[data-protocol-method],[data-protocol-external-port],[data-protocol-option]")) return "deploy";
     return "";
   }
@@ -882,8 +882,9 @@
       const card = Array.from(document.querySelectorAll("[data-machine-uuid]")).find((node) => node.dataset.machineUuid === scope.slice(8));
       if (card) fields = Array.from(card.querySelectorAll("input,select,textarea,button"));
     } else {
-      const ids = scope === "settings:connection" ? ["publicBaseUrl","subconverterUrl","converterTarget","privateSite","saveSettings"] : scope === "settings:defaults" ? ["defaultNodePort","defaultNodeAddress","autoProvisionEnabled","saveDefaultNode"] : [];
+      const ids = scope === "settings:connection" ? ["publicBaseUrl","subconverterUrl","converterTarget","privateSite","saveSettings"] : scope === "settings:defaults" ? ["defaultNodeProtocol","defaultNodePort","defaultNodeAddress","autoProvisionEnabled","saveDefaultNode"] : [];
       fields = ids.map((id) => document.getElementById(id)).filter(Boolean);
+      if (scope === "settings:defaults") fields = fields.concat(Array.from(document.querySelectorAll("#defaultNodeOptions input,#defaultNodeOptions select")));
     }
     const disabled = fields.map((field) => field.disabled);
     fields.forEach((field) => { field.disabled = true; });
@@ -1029,7 +1030,7 @@
       const marker=document.querySelector('[data-setup-progress="'+index+'"]');if(marker){marker.classList.toggle("current",index===setupStep);marker.setAttribute("aria-current",index===setupStep?"step":"false");}
     }
     $("setupBack").hidden=setupStep===1;$("setupNext").hidden=setupStep===3;$("setupComplete").hidden=setupStep!==3;
-    if(setupStep===3){const enabled=$("setupAutoProvision").checked;$("setupReview").textContent=["服务地址："+$("setupPublicBaseUrl").value.trim(),"默认模板：VLESS + Reality · "+$("setupDefaultPort").value+" · "+$("setupDefaultAddress").value+" · SNI 自动优选","新探针自动部署："+(enabled?"已明确授权":"关闭"),"同步前已发现探针："+((state&&state.machines.length)||0)+" 台；同步后以服务端基线为准，不批量安装"].join("\n");}
+    if(setupStep===3){const enabled=$("setupAutoProvision").checked;$("setupReview").textContent=["服务地址："+$("setupPublicBaseUrl").value.trim(),"默认模板："+defaultNodeSummary("setupDefaultProtocol","setupDefaultPort","setupDefaultAddress","setupDefaultOptions"),"新探针自动部署："+(enabled?"已明确授权":"关闭"),"同步前已发现探针："+((state&&state.machines.length)||0)+" 台；同步后以服务端基线为准，不批量安装"].join("\n");}
   }
 
   const protocolCatalog = [
@@ -1319,6 +1320,28 @@
   }
   function renderDeployReviewIfVisible(){if(deployStep===3)renderDeployReview();}
 
+  const DEFAULT_PROTOCOL_LABELS={vless:"VLESS + Reality","vless-xhttp":"VLESS XHTTP Reality",hysteria2:"Hysteria2",anytls:"AnyTLS"};
+  function defaultNodeFieldSpecs(protocol){
+    const flow={name:"flow",label:"Vision 流控",choices:[["xtls-rprx-vision","xtls-rprx-vision"],["","不使用"]],def:"xtls-rprx-vision"};
+    if(protocol==="vless")return [flow];
+    if(protocol==="vless-xhttp")return [flow,{name:"xhttpMode",label:"XHTTP 模式",choices:[["auto","auto"],["packet-up","packet-up"],["stream-up","stream-up"],["stream-one","stream-one"]],def:"auto"},{name:"xhttpPath",label:"XHTTP 路径",placeholder:"留空则随机"},{name:"paddingBytes",label:"Padding 字节",placeholder:"N、MIN-MAX、off，留空为默认"},{name:"encryption",label:"VLESS Encryption",choices:[["native","native"],["xorpub","xorpub"],["random","random"],["none","none"]],def:"native"},{name:"encryptionAuth",label:"Encryption 认证",choices:[["x25519","x25519"],["mlkem768","mlkem768（链接很长）"]],def:"x25519"}];
+    return [{name:"sni",label:"TLS SNI",placeholder:"必填，例如 www.example.com",required:true}];
+  }
+  function syncDefaultEncAuth(box){const enc=box.querySelector('[data-opt="encryption"]'),auth=box.querySelector('[data-opt="encryptionAuth"]');if(enc&&auth&&auth.parentNode)auth.parentNode.hidden=enc.value==="none";}
+  function renderDefaultNodeFields(box,protocol,options){
+    box.textContent="";const values=options||{};
+    for(const spec of defaultNodeFieldSpecs(protocol)){
+      const label=document.createElement("label");label.append(spec.label);let input;
+      if(spec.choices){input=document.createElement("select");for(const [value,text] of spec.choices){const option=document.createElement("option");option.value=value;option.textContent=text;input.append(option);}input.value=values[spec.name]!=null?values[spec.name]:spec.def;}
+      else{input=document.createElement("input");input.type="text";input.placeholder=spec.placeholder||"";input.value=values[spec.name]||"";if(spec.required)input.required=true;}
+      input.dataset.opt=spec.name;label.append(input);box.append(label);
+    }
+    syncDefaultEncAuth(box);
+  }
+  function readDefaultNodeFields(box){const options={};box.querySelectorAll("[data-opt]").forEach((field)=>{const value=field.value.trim();if(field.dataset.opt==="flow"||value!=="")options[field.dataset.opt]=value;});if(options.encryption==="none")delete options.encryptionAuth;return options;}
+  function defaultNodeSummary(protocolId,portId,addressId,boxId){const extra=Object.entries(readDefaultNodeFields($(boxId))).map(([key,value])=>key+"="+(value===""?"无":value));return [DEFAULT_PROTOCOL_LABELS[$(protocolId).value]||$(protocolId).value,$(portId).value,$(addressId).value].concat(extra.length?extra:["SNI 自动优选"]).join(" · ");}
+  function defaultNodeBody(prefix){return {protocol:$(prefix+"Protocol").value,listenPort:Number($(prefix==="setupDefault"?"setupDefaultPort":"defaultNodePort").value),listenAddress:$(prefix==="setupDefault"?"setupDefaultAddress":"defaultNodeAddress").value,options:readDefaultNodeFields($(prefix+"Options"))};}
+
   function openSetupWizard(){
     if(!state||state.settings.setupComplete===true)return;
     $("setupCard").hidden=true;$("setupWizard").hidden=false;
@@ -1326,6 +1349,8 @@
       $("setupPublicBaseUrl").value=state.settings.publicBaseUrl||"";
       $("setupDefaultPort").value=state.settings.defaultNode&&state.settings.defaultNode.listenPort||443;
       $("setupDefaultAddress").value=state.settings.defaultNode&&state.settings.defaultNode.listenAddress||"::";
+      $("setupDefaultProtocol").value=state.settings.defaultNode&&state.settings.defaultNode.protocol||"vless";
+      renderDefaultNodeFields($("setupDefaultOptions"),$("setupDefaultProtocol").value,state.settings.defaultNode&&state.settings.defaultNode.options);
       $("setupAutoProvision").checked=state.settings.autoProvisionNewProbes===true;
       $("setupAutoProvisionConfirm").checked=false;$("setupAutoProvisionConfirmLabel").hidden=!$("setupAutoProvision").checked;
       setupDraftInitialized=true;
@@ -1342,7 +1367,7 @@
     if(autoProvision&&!$("setupAutoProvisionConfirm").checked){setStatus("setupStatus","开启自动部署前请明确确认后续新探针的 root 安装影响。","error");renderSetupStep(2);return;}
     const button=$("setupComplete");button.disabled=true;setStatus("setupStatus","正在同步既有探针并建立基线…同步失败时不会完成初始化。","muted");
     try{
-      const result=await postAction({action:"setup.complete",publicBaseUrl:base,defaultNode:{protocol:"vless",listenPort:Number($("setupDefaultPort").value),listenAddress:$("setupDefaultAddress").value},autoProvisionNewProbes:autoProvision,confirmAutoProvision:$("setupAutoProvisionConfirm").checked},"setup");
+      const result=await postAction({action:"setup.complete",publicBaseUrl:base,defaultNode:defaultNodeBody("setupDefault"),autoProvisionNewProbes:autoProvision,confirmAutoProvision:$("setupAutoProvisionConfirm").checked},"setup");
       $("setupWizard").hidden=true;
       if(result.subscriptionUrls)showSecret(result,result.profile&&result.profile.id||result.profileId||"");else setStatus("globalStatus","初始化已完成；如上次响应丢失，可在订阅页再次查看默认档案链接。","success");
       draftScopes.clear();draftEditVersions.clear();setupDraftInitialized=false;updateDraftControls();await refresh();
@@ -2472,7 +2497,7 @@
   }
   function renderSettings(){
     const settings=state.settings||{}; $("publicBaseUrl").value=settings.publicBaseUrl||"";$("subconverterUrl").value=safeConverterUrlInput(settings.converterUrl);$("converterTarget").value=settings.converterTarget||"clash";$("privateSite").checked=!!settings.privateSite;
-    const template=settings.defaultNode||{};$("defaultNodePort").value=template.listenPort||443;$("defaultNodeAddress").value=template.listenAddress||"::";$("autoProvisionEnabled").checked=settings.autoProvisionNewProbes===true;
+    const template=settings.defaultNode||{};$("defaultNodePort").value=template.listenPort||443;$("defaultNodeAddress").value=template.listenAddress||"::";$("defaultNodeProtocol").value=template.protocol||"vless";renderDefaultNodeFields($("defaultNodeOptions"),$("defaultNodeProtocol").value,template.options);$("autoProvisionEnabled").checked=settings.autoProvisionNewProbes===true;
     $("autoProvisionStatus").textContent=settings.autoProvisionNewProbes===true?"已授权后续新探针运行自动部署；关闭后已派发任务继续。基线探针不自动安装。":"新探针自动部署已关闭。每台机器仍需通过当前部署允许策略。";
     $("installerPin").textContent="OneBox commit: "+(settings.oneboxScriptUrl||"")+" · SHA256: "+(settings.oneboxScriptSha256||"");
     const backups=$("backupSelect");backups.replaceChildren();(state.backups||[]).forEach((name)=>{const option=el("option",name);option.value=name;backups.append(option);});
@@ -2699,7 +2724,10 @@
   $("profileConflict").addEventListener("click",async()=>{await safeRevisionConflictAction();setStatus("profileCreateStatus",draftConflict?"请核对服务器状态后重试。":"已保留草稿，请核对后再次保存。","muted");});
   $("createProfile").addEventListener("click",saveProfileDrawer);
   $("saveSettings").addEventListener("click",async()=>{try{await postAction({action:"settings.update",publicBaseUrl:$("publicBaseUrl").value.trim(),converterUrl:$("subconverterUrl").value.trim(),converterTarget:$("converterTarget").value,privateSite:$("privateSite").checked},"settings:connection");setStatus("settingsStatus","连接与转换设置已保存。","success");await refresh();}catch(error){setStatus("settingsStatus",error.message,"error");}});
-  $("saveDefaultNode").addEventListener("click",async()=>{const enable=$("autoProvisionEnabled").checked;let confirmAutoProvision=false;if(enable&&state.settings.autoProvisionNewProbes!==true){const answer=await askOperation({title:"授权新探针自动部署",description:"之后首次发现的新探针会运行 OneBox 安装任务，可能修改代理配置和防火墙。当前已知探针不会批量安装；已派发任务不会被关闭开关撤回。",confirmLabel:"授权后续新探针",danger:true});if(!answer)return;confirmAutoProvision=true;}try{await postAction({action:"settings.defaults.update",defaultNode:{protocol:"vless",listenPort:Number($("defaultNodePort").value),listenAddress:$("defaultNodeAddress").value},autoProvisionNewProbes:enable,confirmAutoProvision},"settings:defaults");setStatus("autoProvisionStatus",enable?"已授权后续新探针自动部署。":"已关闭新自动部署；已派发任务继续执行。","success");await refresh();}catch(error){setStatus("autoProvisionStatus",error.message,"error");}});
+  $("defaultNodeProtocol").addEventListener("change",()=>renderDefaultNodeFields($("defaultNodeOptions"),$("defaultNodeProtocol").value,{}));
+  $("setupDefaultProtocol").addEventListener("change",()=>renderDefaultNodeFields($("setupDefaultOptions"),$("setupDefaultProtocol").value,{}));
+  for(const id of ["defaultNodeOptions","setupDefaultOptions"])$(id).addEventListener("change",(event)=>syncDefaultEncAuth(event.currentTarget));
+  $("saveDefaultNode").addEventListener("click",async()=>{const enable=$("autoProvisionEnabled").checked;let confirmAutoProvision=false;if(enable&&state.settings.autoProvisionNewProbes!==true){const answer=await askOperation({title:"授权新探针自动部署",description:"之后首次发现的新探针会运行 OneBox 安装任务，可能修改代理配置和防火墙。当前已知探针不会批量安装；已派发任务不会被关闭开关撤回。",confirmLabel:"授权后续新探针",danger:true});if(!answer)return;confirmAutoProvision=true;}try{await postAction({action:"settings.defaults.update",defaultNode:defaultNodeBody("defaultNode"),autoProvisionNewProbes:enable,confirmAutoProvision},"settings:defaults");setStatus("autoProvisionStatus",enable?"已授权后续新探针自动部署。":"已关闭新自动部署；已派发任务继续执行。","success");await refresh();}catch(error){setStatus("autoProvisionStatus",error.message,"error");}});
   function pluginUpdateStatusMessage(result){
     const current=String((result&&result.currentVersion)||"未知");
     const latest=String((result&&result.latestVersion)||"未知");

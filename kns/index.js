@@ -135,7 +135,7 @@ function machinePolicyVersion(machine) {
 function settingsEditVersion(settings, action) {
   if (action === "settings.update") return editVersion([settings.publicBaseUrl || "", settings.converterUrl || "", settings.converterTarget || "", settings.privateSite === true]);
   const node = settings.defaultNode || {};
-  return editVersion([node.protocol || "vless", node.listenPort || 443, node.listenAddress || "::", settings.autoProvisionNewProbes === true]);
+  return editVersion([node.protocol || "vless", node.listenPort || 443, node.listenAddress || "::", JSON.stringify(node.options || {}), settings.autoProvisionNewProbes === true]);
 }
 function actionEditVersion(state, body) {
   if (body.action === "profile.update") return profileEditVersion(state.profiles.find((item) => item.id === String(body.profileId || "")));
@@ -724,7 +724,7 @@ async function syncMachines() {
       if (!old && state.settings.setupComplete === true && state.settings.autoProvisionNewProbes === true && !baseline.has(node.uuid)) {
         merged.policy.deployAllowed = true;
         merged.autoProvision = { state: "queued", templateVersion: Number(state.settings.defaultNode && state.settings.defaultNode.version) || 1, template: deepClone(state.settings.defaultNode), createdAt: now(), updatedAt: now(), message: "新探针已加入自动部署队列。" };
-        audit(state, null, "auto_provision.queued", { machineUuid: node.uuid, protocol: "vless", listenPort: state.settings.defaultNode.listenPort });
+        audit(state, null, "auto_provision.queued", { machineUuid: node.uuid, protocol: state.settings.defaultNode.protocol || "vless", listenPort: state.settings.defaultNode.listenPort });
       }
       if (state.settings.setupComplete === true) baseline.add(node.uuid);
       const observed = preferredObservedAddress(merged);
@@ -775,15 +775,47 @@ async function syncMachines() {
   } finally { syncBusy = false; }
 }
 
+const DEFAULT_NODE_PROTOCOLS = ["vless", "vless-xhttp", "hysteria2", "anytls"];
+const DEFAULT_NODE_OPTION_KEYS = {
+  vless: ["flow"],
+  "vless-xhttp": ["flow", ...XHTTP_OPTION_KEYS],
+  hysteria2: ["sni"],
+  anytls: ["sni"],
+};
+
+function defaultNodeEngine(protocol) { return runtimeEngineFor(runtimeIdForProtocol(protocol)); }
+
+// Options a new probe is installed with. The same validator as a manual install decides what is acceptable.
+function defaultNodeInstallOptions(template) {
+  const options = Object.assign({}, template.options || {});
+  if (["vless", "vless-xhttp"].includes(template.protocol)) options.security = "reality";
+  return options;
+}
+
 function normalizeDefaultNode(body, current) {
   const source = body || {};
   const existing = current || { protocol: "vless", listenPort: 443, listenAddress: "::", sniMode: "preferred", version: 1 };
   const protocol = String(source.protocol || existing.protocol || "vless").toLowerCase();
-  if (protocol !== "vless") fail("invalid_default_protocol", "自动部署默认协议固定为 VLESS + Reality，SNI 由 OneBox 自动优选。", 400);
+  if (!DEFAULT_NODE_PROTOCOLS.includes(protocol)) fail("invalid_default_protocol", "自动部署默认协议只支持 VLESS + Reality、VLESS XHTTP Reality、Hysteria2 或 AnyTLS。", 400);
+  if (source.engine != null && String(source.engine) !== defaultNodeEngine(protocol)) fail("invalid_default_engine", "所选内核与协议不匹配：VLESS XHTTP Reality 使用 Xray，其余协议使用 sing-box。", 400);
   const listenPort = validatePort(source.listenPort == null ? existing.listenPort : source.listenPort);
   const listenAddress = String(source.listenAddress || existing.listenAddress || "::");
   if (!["::", "0.0.0.0"].includes(listenAddress)) fail("invalid_default_address", "默认监听地址只支持双栈 :: 或 IPv4 0.0.0.0。", 400);
-  return { protocol, listenPort, listenAddress, sniMode: "preferred", version: Math.max(1, Number(existing.version) || 1), updatedAt: existing.updatedAt || "" };
+  let rawOptions;
+  if (source.options != null) rawOptions = source.options;
+  else rawOptions = protocol === String(existing.protocol || "vless").toLowerCase() ? existing.options : {};
+  if (rawOptions == null) rawOptions = {};
+  if (typeof rawOptions !== "object" || Array.isArray(rawOptions)) fail("invalid_default_options", "默认模板参数必须是对象。", 400);
+  const allowed = DEFAULT_NODE_OPTION_KEYS[protocol];
+  if (Object.keys(rawOptions).some((key) => !allowed.includes(key))) fail("invalid_default_options", "默认模板包含该协议不支持的参数。", 400);
+  const options = {};
+  for (const key of allowed) {
+    const value = rawOptions[key];
+    if (value == null || (value === "" && key !== "flow")) continue;
+    options[key] = typeof value === "string" ? value.trim() : value;
+  }
+  validateProtocolSettings({ protocol, listenPort, listenAddress, options: defaultNodeInstallOptions({ protocol, options }) });
+  return { engine: defaultNodeEngine(protocol), protocol, listenPort, listenAddress, options, sniMode: "preferred", version: Math.max(1, Number(existing.version) || 1), updatedAt: existing.updatedAt || "" };
 }
 
 const NODE_PROTOCOL_LABELS = { vless: "VLESS", hysteria2: "Hysteria2", trojan: "Trojan", vmess: "VMess", shadowsocks: "Shadowsocks", tuic: "TUIC", anytls: "AnyTLS", "vless-xhttp": "VLESS XHTTP Reality" };
@@ -951,9 +983,9 @@ async function startAutoProvision(machineUuid) {
   const conflictingJob = state.jobs.find((job) => job.machineUuid === machine.uuid && isOneboxRuntimeId(job.runtimeId) && ["authorized", "dispatched", "running", "verifying"].includes(job.state));
   if (conflictingJob || unconfirmedDispatch(state, machine.uuid)) return;
 
-  const validated = validateProtocolSettings({ protocol: template.protocol, listenPort: template.listenPort, listenAddress: template.listenAddress, options: { security: "reality" } });
+  const validated = validateProtocolSettings({ protocol: template.protocol, listenPort: template.listenPort, listenAddress: template.listenAddress, options: defaultNodeInstallOptions(template) });
   if (portConflicts(state, machine.uuid, validated.port, validated.transport, instanceId, validated.listenAddress)) {
-    machine.autoProvision = Object.assign({}, machine.autoProvision, { state: "failed", updatedAt: now(), message: "默认端口 " + validated.port + "/TCP 已被该探针上的其他节点占用。" });
+    machine.autoProvision = Object.assign({}, machine.autoProvision, { state: "failed", updatedAt: now(), message: "默认端口 " + validated.port + "/" + validated.transport.toUpperCase() + " 已被该探针上的其他节点占用。" });
     audit(state, null, "auto_provision.failed", { machineUuid, reason: "port_conflict", listenPort: validated.port });
     save(state); return;
   }
@@ -2262,7 +2294,7 @@ async function handleAction(req, res) {
     if (body.autoProvisionNewProbes === true && !state.settings.autoProvisionNewProbes && body.confirmAutoProvision !== true) fail("auto_provision_confirmation_required", "开启新探针自动部署需要明确确认 root 安装影响。", 400);
     const previous = normalizeDefaultNode({}, state.settings.defaultNode);
     const next = normalizeDefaultNode(body.defaultNode, previous);
-    if (next.protocol !== previous.protocol || next.listenPort !== previous.listenPort || next.listenAddress !== previous.listenAddress) next.version = previous.version + 1;
+    if (next.protocol !== previous.protocol || next.listenPort !== previous.listenPort || next.listenAddress !== previous.listenAddress || JSON.stringify(next.options) !== JSON.stringify(previous.options || {})) next.version = previous.version + 1;
     next.updatedAt = now();
     state.settings.defaultNode = next;
     if (typeof body.autoProvisionNewProbes === "boolean") {

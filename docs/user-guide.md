@@ -4,7 +4,7 @@
 
 1. 在 Komari 插件管理器安装 ZIP，并批准 `node`、routes、system RPC 权限。
 2. 打开 KNS 管理页。首次引导允许“稍后配置”并只读浏览；写操作仍被服务端锁住。
-3. 设置 Agent 可访问的 HTTPS Komari 地址，核对 VLESS + Reality 默认模板。自动部署新探针默认关闭；如需启用，需单独勾选 root 安装授权。
+3. 设置 Agent 可访问的 HTTPS Komari 地址，选择并核对默认模板（协议和参数；VLESS XHTTP Reality 使用 Xray，其余使用 sing-box）。自动部署新探针默认关闭；如需启用，需单独勾选 root 安装授权。
 4. 保存时 KNS 同步探针并记录既有 UUID 基线，不安装基线机器。随后创建默认订阅并显示链接；之后可从首页或订阅页再次查看。同步失败时引导保留填写内容且不标记初始化成功。
 5. 插件原生生成 Clash/Mihomo、Loon、Surge/Surfboard、Quantumult X、Shadowrocket、Stash、V2RayN/V2RayNG、sing-box、SS 等订阅格式，不依赖外部 SubConverter。外部 SubConverter 默认关闭，仅用于额外 target；需要时显式配置受信 HTTPS 服务地址，不支持 HTTP。外部转换会收到订阅令牌与节点凭据，仅使用你信任的服务；清空地址并保存可关闭外部转换。Surge 不支持 VLESS Reality，VLESS 节点在 Surge/Surfboard 输出中会被跳过。
 6. 如果探针使用私有/内网地址，在可信私网部署时启用“私有站点”；公开订阅默认拒绝私有、回环、保留和组播地址。
