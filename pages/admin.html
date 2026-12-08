@@ -1081,7 +1081,13 @@
       } else if(["hysteria2","tuic","anytls"].includes(id)){
         options.sni=value('[data-protocol-sni="'+id+'"]');
         const alpn=list('[data-protocol-alpn="'+id+'"]');if(alpn.length)options.alpn=alpn;
-        if(checked('[data-protocol-allow-insecure="'+id+'"]'))options.allowInsecure=true;
+        const anytlsReality=id==="anytls"&&value('[data-protocol-security="'+id+'"]')==="reality";
+        if(anytlsReality){
+          options.security="reality";
+          options.fingerprint=value('[data-protocol-fingerprint="'+id+'"]')||"chrome";
+          const handshake=value('[data-protocol-handshake-server="'+id+'"]');if(handshake)options.handshakeServer=handshake;
+          options.handshakePort=number('[data-protocol-handshake-port="'+id+'"]',443);
+        } else if(checked('[data-protocol-allow-insecure="'+id+'"]'))options.allowInsecure=true;
         if(id==="hysteria2"){
           options.upMbps=number('[data-protocol-up-mbps="'+id+'"]');
           options.downMbps=number('[data-protocol-down-mbps="'+id+'"]');
@@ -1144,8 +1150,16 @@
         const syncObfs=()=>{obfsPassLabel.hidden=obfs.value!=="salamander";refreshProtocolAdvanced();};obfs.addEventListener("change",syncObfs);syncObfs();
       }
       if(spec.id==="anytls"){
-        const alpn=document.createElement("input");alpn.placeholder="h2,http/1.1";alpn.dataset.protocolAlpn=spec.id;addAdvanced("ALPN",alpn,"逗号分隔；留空使用 h2,http/1.1。");
-        const insecure=document.createElement("input");insecure.type="checkbox";insecure.dataset.protocolAllowInsecure=spec.id;addAdvanced("跳过证书校验",insecure,"仅客户端使用。");
+        const security=selectField([["tls","TLS（自签证书）"],["reality","Reality（伪装成真实站点）"]]);security.dataset.protocolSecurity=spec.id;addAdvanced("传输安全",security,"Reality 无需域名和证书，但 Mihomo / Stash / Loon / Shadowrocket / Surge 不支持，订阅里会跳过；v2rayN、v2rayNG、sing-box 可用。");
+        const alpn=document.createElement("input");alpn.placeholder="h2,http/1.1";alpn.dataset.protocolAlpn=spec.id;const alpnLabel=addAdvanced("ALPN",alpn,"逗号分隔；留空使用 h2,http/1.1。Reality 下留空由伪装站协商。");
+        const insecure=document.createElement("input");insecure.type="checkbox";insecure.dataset.protocolAllowInsecure=spec.id;const insecureLabel=addAdvanced("跳过证书校验",insecure,"仅客户端使用。");
+        const fp=selectField([["chrome","chrome（推荐）"],["firefox","firefox"],["safari","safari"],["ios","ios"],["android","android"],["edge","edge"],["360","360"],["qq","qq"],["random","random"]]);fp.dataset.protocolFingerprint=spec.id;const fpLabel=addAdvanced("客户端指纹",fp);
+        const handshake=document.createElement("input");handshake.placeholder="留空使用 SNI";handshake.dataset.protocolHandshakeServer=spec.id;const handshakeLabel=addAdvanced("Reality 握手域名（可选）",handshake,"留空使用上面的 SNI。");
+        const handshakePort=document.createElement("input");handshakePort.type="number";handshakePort.min="1";handshakePort.max="65535";handshakePort.value="443";handshakePort.dataset.protocolHandshakePort=spec.id;handshakePort.dataset.defaultValue="443";const handshakePortLabel=addAdvanced("握手端口",handshakePort);
+        const syncSecurity=()=>{const reality=security.value==="reality";
+          if(sni){sni.required=!reality;sni.placeholder=reality?"留空自动优选":"node.example.com";const text=sni.parentElement&&sni.parentElement.firstChild;if(text&&text.nodeType===3)text.textContent=reality?"Reality SNI（可选）":"TLS 名称（SNI）";}
+          insecureLabel.hidden=reality;fpLabel.hidden=!reality;handshakeLabel.hidden=!reality;handshakePortLabel.hidden=!reality;refreshProtocolAdvanced();};
+        security.addEventListener("change",syncSecurity);syncSecurity();
         if(spec.id==="anytls"){
           const scheme=document.createElement("textarea");scheme.rows=4;scheme.placeholder="留空使用 sing-box 默认方案；每行一条，例如\nstop=8\n0=30-30\n1=100-400";scheme.dataset.protocolPaddingScheme=spec.id;addAdvanced("Padding 方案（可选）",scheme,"服务端下发给客户端；必须恰好一行 stop=N，其余为 序号=长度范围。");
           const idleCheck=document.createElement("input");idleCheck.type="number";idleCheck.min="1";idleCheck.max="86400";idleCheck.placeholder="默认 30";idleCheck.dataset.protocolIdleCheck=spec.id;addAdvanced("空闲会话检查间隔（秒）",idleCheck,"写入订阅，由客户端使用。");

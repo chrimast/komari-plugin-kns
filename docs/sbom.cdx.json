@@ -6,7 +6,7 @@
     "component": {
       "type": "application",
       "name": "Komari KNS",
-      "version": "1.4.3",
+      "version": "1.4.4",
       "licenses": [
         {
           "expression": "AGPL-3.0-only"

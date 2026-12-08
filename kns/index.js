@@ -1244,7 +1244,11 @@ function validateProtocolSettings(body) {
   if (Object.keys(options).some((key) => !allowedOptions.has(key))) fail("invalid_options", "存在 OneBox 不支持的选项。", 400);
   const sni = options.sni ? validHostname(options.sni) : "";
   if (options.sni && !sni) fail("invalid_sni", "SNI 必须是域名。", 400);
-  if (["trojan", "vmess", "hysteria2", "tuic", "anytls"].includes(protocol) && !sni) fail("sni_required", "该协议需要配置 TLS SNI。", 400);
+  const anytlsReality = protocol === "anytls" && options.security === "reality";
+  if (options.security === "reality" && !["vless", "vless-xhttp", "anytls"].includes(protocol)) fail("invalid_security", "该协议不支持 Reality。", 400);
+  if (protocol === "anytls" && options.security != null && !["tls", "reality"].includes(options.security)) fail("invalid_security", "AnyTLS 传输安全只支持 tls 或 reality。", 400);
+  if (anytlsReality && options.allowInsecure != null) fail("invalid_allow_insecure", "AnyTLS + Reality 不使用证书，不能设置 allowInsecure。", 400);
+  if (["trojan", "vmess", "hysteria2", "tuic", "anytls"].includes(protocol) && !sni && !anytlsReality) fail("sni_required", "该协议需要配置 TLS SNI。", 400);
   if (["vless", "vless-xhttp"].includes(protocol) && options.security !== "reality") fail("security_required", "当前 OneBox 适配器要求 VLESS 使用 Reality。", 400);
   if (protocol === "shadowsocks" && options.method && !["aes-128-gcm", "aes-256-gcm", "chacha20-ietf-poly1305", "2022-blake3-aes-128-gcm", "2022-blake3-aes-256-gcm", "2022-blake3-chacha20-poly1305"].includes(String(options.method))) fail("invalid_method", "Shadowsocks 加密方法不受当前 OneBox 适配器支持。", 400);
   if (protocol === "shadowsocks" && !options.method) fail("method_required", "Shadowsocks 需要指定加密方法。", 400);
@@ -1638,9 +1642,10 @@ function validateCallbackInstance(job, body) {
   if (node.protocol === "tuic" && (credential.type !== "uuid_password" || !UUID_RE.test(String(credential.uuid || "")) || !secretString(credential.password))) fail("invalid_callback", "回调 TUIC 凭据无效。", 400);
   if (node.protocol !== "shadowsocks") {
     const tls = node.tls || {};
-    const expectedSecurity = ["vless", "vless-xhttp"].includes(node.protocol) ? "reality" : "tls";
+    const realityNode = ["vless", "vless-xhttp"].includes(node.protocol) || (node.protocol === "anytls" && job.options && job.options.security === "reality");
+    const expectedSecurity = realityNode ? "reality" : "tls";
     if (tls.security !== expectedSecurity || !validHostname(tls.sni)) fail("invalid_callback", "回调 TLS 安全参数或 SNI 无效。", 400);
-    if (["vless", "vless-xhttp"].includes(node.protocol) && (!secretString(tls.publicKey) || !secretString(tls.shortId))) fail("invalid_callback", "回调 Reality 公钥或 Short ID 缺失。", 400);
+    if (realityNode && (!secretString(tls.publicKey) || !secretString(tls.shortId))) fail("invalid_callback", "回调 Reality 公钥或 Short ID 缺失。", 400);
     if (tls.alpn != null && (!Array.isArray(tls.alpn) || tls.alpn.length > 8 || !tls.alpn.every((item) => typeof item === "string" && /^[A-Za-z0-9._/-]{1,32}$/.test(item)))) fail("invalid_callback", "回调 ALPN 列表无效。", 400);
     if (tls.allowInsecure != null && typeof tls.allowInsecure !== "boolean") fail("invalid_callback", "回调 allowInsecure 必须是布尔值。", 400);
   }

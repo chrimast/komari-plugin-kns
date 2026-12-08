@@ -130,6 +130,13 @@ function commonProxy(instance) {
       const tlsAlpn = alpnValue(instance, tls, []);
       if (tlsAlpn.length) proxy.alpn = tlsAlpn;
       if (security) proxy.tls = true;
+      if (protocol === "anytls" && security === "reality") {
+        proxy["client-fingerprint"] = String((instance.options || {}).fingerprint || "chrome");
+        proxy["reality-opts"] = {
+          "public-key": String(tlsValue(tls, "publicKey", "public_key") || ""),
+          "short-id": String(tlsValue(tls, "shortId", "short_id") || ""),
+        };
+      }
       break;
     case "vmess":
       proxy.uuid = credValue(credential, ["uuid", "id", "value"]);
@@ -200,6 +207,12 @@ function encodeUri(proxy, instance) {
     case "anytls": {
       const protocol = proxy.type;
       const values = { security: security || "tls", sni, type: (instance.listen || {}).transport || "tcp", alpn: proxy.alpn && proxy.alpn.join(","), insecure: proxy["skip-cert-verify"] ? 1 : "" };
+      if (protocol === "anytls" && security === "reality") {
+        delete values.insecure;
+        values.pbk = tlsValue(instance.tls, "publicKey", "public_key") || "";
+        values.sid = tlsValue(instance.tls, "shortId", "short_id") || "";
+        values.fp = String((instance.options || {}).fingerprint || "chrome");
+      }
       return protocol + "://" + encodeURIComponent(proxy.password) + "@" + server + "?" + query(values) + "#" + label;
     }
     case "vmess": {
@@ -511,14 +524,14 @@ function loonLine(proxy) {
   }
 }
 
-function loon(proxies) {
+function loon(proxies, total) {
   const supported = new Set(["vless", "trojan", "anytls", "vmess", "ss", "hysteria2"]);
   const included = proxies.filter((proxy) => supported.has(proxy.type) && proxy.network !== "xhttp");
   const lines = included.map(loonLine).filter(Boolean);
   const names = included.map(clientName);
   const group = "KNS = select, " + (names.length ? names.join(", ") + ", " : "") + "DIRECT";
   const body = ["[Proxy]", ...lines, "", "[Proxy Group]", group, "", "[Rule]", "FINAL,KNS", ""].join("\n");
-  return { body, contentType: "text/plain; charset=utf-8", successCount: lines.length, skipped: clientSkipped(proxies, lines) };
+  return { body, contentType: "text/plain; charset=utf-8", successCount: lines.length, skipped: Math.max(0, (total || proxies.length) - lines.length) };
 }
 
 function surgeLine(proxy, advancedHysteria2) {
@@ -556,26 +569,32 @@ function base64UriList(uris) {
   return { body, contentType: "text/plain; charset=utf-8", successCount: uris.length, skipped: 0 };
 }
 
+// Mihomo, Stash and Loon have no AnyTLS + Reality; those nodes are counted as skipped there.
+const noAnytlsReality = (proxy) => !(proxy.type === "anytls" && proxy["reality-opts"]);
+
 function renderSubscription(prepared, format) {
   const { proxies, uris, skippedCount } = prepared;
   const clientResult = (result) => ({ body: result.body, contentType: result.contentType, successCount: result.successCount, skippedCount: skippedCount + result.skipped });
   switch (format) {
     case "uri": return { body: uris.join("\n") + (uris.length ? "\n" : ""), contentType: "text/plain; charset=utf-8", successCount: uris.length, skippedCount };
-    case "mihomo-full": return { body: mihomo(proxies, false), contentType: "application/yaml; charset=utf-8", successCount: proxies.length, skippedCount };
-    case "mihomo-provider": return { body: mihomo(proxies, true), contentType: "application/yaml; charset=utf-8", successCount: proxies.length, skippedCount };
+    case "mihomo-full":
+    case "mihomo-provider": {
+      const usable = proxies.filter(noAnytlsReality);
+      return { body: mihomo(usable, format === "mihomo-provider"), contentType: "application/yaml; charset=utf-8", successCount: usable.length, skippedCount: skippedCount + proxies.length - usable.length };
+    }
     case "singbox-outbounds":
     case "singbox-full": {
       const usable = proxies.filter((proxy) => proxy.network !== "xhttp");
       return { body: JSON.stringify(singbox(proxies, format === "singbox-full"), null, 2) + "\n", contentType: "application/json; charset=utf-8", successCount: usable.length, skippedCount: skippedCount + proxies.length - usable.length };
     }
-    case "loon": return clientResult(loon(proxies));
+    case "loon": return clientResult(loon(proxies.filter(noAnytlsReality), proxies.length));
     case "surge": return clientResult(surge(proxies, true));
     case "stash": {
-      const usable = proxies.filter((proxy) => proxy.network !== "xhttp");
+      const usable = proxies.filter((proxy) => proxy.network !== "xhttp" && noAnytlsReality(proxy));
       return { body: mihomo(usable, false), contentType: "application/yaml; charset=utf-8", successCount: usable.length, skippedCount: skippedCount + proxies.length - usable.length };
     }
     case "shadowrocket": {
-      const usable = uris.filter((uri) => !/[?&]type=xhttp(?:[&#]|$)/.test(uri));
+      const usable = uris.filter((uri) => !/[?&]type=xhttp(?:[&#]|$)/.test(uri) && !/^anytls:\/\/[^?]*\?[^#]*security=reality/.test(uri));
       return clientResult(Object.assign(base64UriList(usable), { skipped: uris.length - usable.length }));
     }
     case "v2rayn":

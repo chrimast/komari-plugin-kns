@@ -113,3 +113,57 @@ test("AnyTLS idle-session options reach Mihomo and sing-box subscriptions", () =
   const bare = JSON.parse(buildSubscription({ legacyNodes: [], instances: [plain] }, { instanceIds: null }, "singbox-full", dec).body).outbounds.find((item) => item.type === "anytls");
   assert.equal("idle_session_timeout" in bare, false, "defaults are not written out");
 });
+
+test("AnyTLS accepts security=reality without an SNI, and rejects what Reality cannot carry", async () => {
+  await withPlugin(async ({ post, ctx, baseUuid }) => {
+    assert.equal((await post({ action: "setup.complete", publicBaseUrl: "https://monitor.example", defaultNode: { protocol: "vless", listenPort: 443 }, autoProvisionNewProbes: false })).statusCode, 200);
+    const base = { action: "install", machineUuid: baseUuid, protocol: "anytls", listenPort: 18443, listenAddress: "::", confirm: true };
+    const bad = [
+      [{ security: "bogus", sni: "a.example.com" }, "invalid_security"],
+      [{ security: "reality", allowInsecure: true }, "invalid_allow_insecure"],
+      [{ security: "tls" }, "sni_required"],
+      [{}, "sni_required"],
+    ];
+    for (const [options, code] of bad) {
+      const res = await post({ ...base, options, idempotencyKey: "r-bad-" + code + JSON.stringify(options) });
+      assert.equal(res.statusCode, 400, JSON.stringify(options) + res.body);
+      assert.equal(JSON.parse(res.body).error.code, code, JSON.stringify(options));
+    }
+    for (const protocol of ["hysteria2", "tuic"]) {
+      const res = await post({ ...base, protocol, options: { security: "reality", sni: "a.example.com" }, idempotencyKey: "r-other-" + protocol });
+      assert.equal(res.statusCode, 400, protocol + res.body);
+    }
+    ctx.execParams = null;
+    const ok = await post({ ...base, options: { security: "reality", fingerprint: "chrome", handshakePort: 443 }, idempotencyKey: "r-ok" });
+    assert.equal(ok.statusCode, 202, ok.body);
+    const request = decodeRequest(ctx.execParams.command);
+    assert.equal(request.instance.protocol, "anytls");
+    assert.equal(request.instance.options.security, "reality");
+    assert.equal("sni" in request.instance.options && request.instance.options.sni !== "", false, "no SNI is sent, OneBox picks one");
+  });
+});
+
+test("AnyTLS + Reality reaches sing-box, URI and v2rayN outputs and is skipped by Mihomo-family clients", () => {
+  const { buildSubscription } = require("../kns/subscription");
+  const make = (id, security, tls) => ({ id, machineUuid: "m", name: "n-" + id, protocol: "anytls", enabled: true, publish: true, listen: { port: 8443, transport: "tcp" }, endpoint: { host: "h.example.com", port: 8443 },
+    credential: { type: "password", value: "pw" }, tls: Object.assign({ security, sni: "www.apache.org" }, tls || {}), options: {}, health: { state: "healthy" }, tags: [] });
+  const state = { legacyNodes: [], instances: [make("a", "reality", { publicKey: "PUB", shortId: "abcd1234" }), make("b", "tls")] };
+  const dec = () => { throw new Error("plaintext"); };
+  const build = (format) => buildSubscription(state, { instanceIds: null }, format, dec);
+  const outbound = JSON.parse(build("singbox-full").body).outbounds.find((item) => item.tag === "n-a");
+  assert.deepEqual(outbound.tls.reality, { enabled: true, public_key: "PUB", short_id: "abcd1234" });
+  assert.equal(outbound.tls.utls.fingerprint, "chrome");
+  const lines = Buffer.from(build("v2rayn").body, "base64").toString("utf8").split("\n").filter(Boolean);
+  assert.equal(lines.length, 2);
+  const uri = lines.find((line) => line.includes("security=reality"));
+  assert.match(uri, /^anytls:\/\/pw@h\.example\.com:8443\?/);
+  for (const part of ["pbk=PUB", "sid=abcd1234", "fp=chrome", "sni=www.apache.org"]) assert.ok(uri.includes(part), part);
+  assert.equal(uri.includes("insecure"), false);
+  for (const format of ["mihomo-full", "mihomo-provider", "stash", "loon", "shadowrocket"]) {
+    const result = build(format);
+    const body = format === "shadowrocket" ? Buffer.from(result.body, "base64").toString("utf8") : result.body;
+    assert.equal(/reality|pbk=PUB|PUB/.test(body), false, format + " must not carry the Reality node");
+    assert.equal(result.successCount, 1, format);
+    assert.equal(result.skippedCount, 1, format);
+  }
+});

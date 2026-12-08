@@ -2,6 +2,11 @@
 
 This file records public releases. Private development history before the first public release is intentionally not included.
 
+## [1.4.4] - 2026-12-08
+
+- AnyTLS can use Reality (needs OneBox `1.0.19`, sing-box only): choose "Reality" under Transport security in the install-node advanced options. No domain or certificate is needed and the SNI may be left empty for automatic selection; fingerprint, handshake domain and handshake port are available. The node is emitted to v2rayN, v2rayNG, sing-box and the plain URI list. Mihomo, Stash, Loon and Shadowrocket have no AnyTLS + Reality and skip it (counted as skipped); Surge never supported AnyTLS.
+- Reality is rejected for Hysteria2, TUIC and the other protocols.
+
 ## [1.4.3] - 2026-12-08
 
 - Install-node protocol list: Trojan and VMess are removed. Every protocol's listen port now follows the VLESS port: the template port when set, otherwise one random high port (20000-59999) picked once and reused, and it skips ports already in use. A port you type by hand is kept.
