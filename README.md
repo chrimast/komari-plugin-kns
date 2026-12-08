@@ -93,7 +93,7 @@ flowchart LR
 - Hysteria2：上行/下行 Mbps、obfs、obfs 密码
 - VMess：alterId、加密方式
 - TUIC：拥塞控制、UDP Relay 模式
-- Trojan / AnyTLS：ALPN、跳过证书校验
+- AnyTLS：ALPN、跳过证书校验、Padding 方案（服务端写入入站）、空闲会话检查间隔 / 超时 / 最少保留数（写入订阅）
 - Shadowsocks：加密方法
 
 高级参数区会显示当前非默认配置摘要，并提供“恢复默认”。OneBox 适配器会校验参数类型和范围，未知参数会被拒绝。当前要求的 OneBox 适配器版本为 `1.9.0`；管理脚本始终从 `chrimast/onebox` 的 `main` 分支获取，不再固定提交和 SHA-256。VLESS XHTTP Reality 由独立的 Xray 运行时提供，需要客户端支持 XHTTP 与 VLESS Encryption；sing-box、Loon、Surge 和 Shadowrocket 订阅会跳过这类节点。

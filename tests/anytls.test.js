@@ -1,0 +1,115 @@
+"use strict";
+
+const test = require("node:test");
+const assert = require("node:assert/strict");
+const fs = require("node:fs");
+const os = require("node:os");
+const path = require("node:path");
+const Module = require("node:module");
+
+function response() {
+  return { headers: {}, statusCode: 200, body: "", setHeader(name, value) { this.headers[name.toLowerCase()] = value; }, end(value) { this.body = value == null ? "" : String(value); } };
+}
+
+async function withPlugin(fn) {
+  const storage = fs.mkdtempSync(path.join(os.tmpdir(), "kns-default-node-"));
+  const originalLoad = Module._load;
+  const routes = new Map();
+  const crons = [];
+  const baseUuid = "123e4567-e89b-42d3-a456-426614174000";
+  const newUuid = "223e4567-e89b-42d3-a456-426614174000";
+  const ctx = { clients: [{ uuid: baseUuid, name: "old-node", ipv4: "1.2.3.4", os: "linux", arch: "amd64" }], execParams: null };
+  const mockServer = {
+    route(method, url, handler) { routes.set(method + " " + url, handler); },
+    cron(expression, handler) { crons.push({ expression, handler }); },
+    async call(method, params) {
+      if (method === "admin:listClients") return ctx.clients;
+      if (method === "common:getNodesLatestStatus") return Object.fromEntries(ctx.clients.map((client) => [client.uuid, { online: true }]));
+      if (method === "admin:exec") { ctx.execParams = params; return { task_id: "task-1" }; }
+      if (method === "admin:getSpecificTaskResult") return null;
+      throw new Error("unexpected RPC " + method);
+    },
+  };
+  Module._load = function (request, parent, isMain) {
+    if (request === "server") return mockServer;
+    return originalLoad.call(this, request, parent, isMain);
+  };
+  global.__storageDir__ = storage;
+  const originalFetch = global.fetch;
+  global.fetch = async () => { throw new Error("offline in tests"); };
+  const target = require.resolve("../kns/index");
+  delete require.cache[target];
+  let plugin;
+  try {
+    plugin = require(target);
+    plugin.load();
+    await new Promise((resolve) => setTimeout(resolve, 10));
+    const admin = { context: { principal: { roles: ["admin"], username: "tester" } }, headers: { host: "monitor.example" } };
+    const headers = { host: "monitor.example", origin: "https://monitor.example", "content-type": "application/json" };
+    const post = async (body) => { const res = response(); await routes.get("POST /api/kns/admin/action")({ ...admin, headers, body: JSON.stringify(body) }, res); return res; };
+    const state = async () => { const res = response(); await routes.get("GET /api/kns/admin/state")({ ...admin, query: {} }, res); return JSON.parse(res.body); };
+    const tick = async () => { await crons.find((item) => item.expression === "@every 15s").handler(); await new Promise((resolve) => setTimeout(resolve, 30)); };
+    await fn({ post, state, tick, ctx, newUuid, baseUuid });
+  } finally {
+    if (plugin) plugin.unload();
+    Module._load = originalLoad;
+    global.fetch = originalFetch;
+    delete global.__storageDir__;
+    fs.rmSync(storage, { recursive: true, force: true });
+    delete require.cache[target];
+  }
+}
+
+const decodeRequest = (command) => JSON.parse(Buffer.from(command.match(/printf %s '([A-Za-z0-9+/=]+)' \| base64 -d/)[1], "base64").toString("utf8"));
+
+test("AnyTLS accepts padding scheme and idle-session options, other protocols reject them", async () => {
+  await withPlugin(async ({ post, ctx, baseUuid }) => {
+    assert.equal((await post({ action: "setup.complete", publicBaseUrl: "https://monitor.example", defaultNode: { protocol: "vless", listenPort: 443 }, autoProvisionNewProbes: false })).statusCode, 200);
+    const base = { action: "install", machineUuid: baseUuid, protocol: "anytls", listenPort: 18443, listenAddress: "::", confirm: true };
+    const scheme = ["stop=8", "0=30-30", "1=100-400", "2=400-500,c,500-1000"];
+    const bad = [
+      [{ paddingScheme: ["0=30-30"] }, "invalid_padding_scheme"],
+      [{ paddingScheme: ["stop=8", "stop=9"] }, "invalid_padding_scheme"],
+      [{ paddingScheme: ["stop=8", "x;rm=1"] }, "invalid_padding_scheme"],
+      [{ paddingScheme: "stop=8" }, "invalid_padding_scheme"],
+      [{ idleSessionTimeout: "60" }, "invalid_idleSessionTimeout"],
+      [{ idleSessionTimeout: 0 }, "invalid_idleSessionTimeout"],
+      [{ minIdleSession: -1 }, "invalid_minIdleSession"],
+      [{ minIdleSession: 101 }, "invalid_minIdleSession"],
+    ];
+    for (const [extra, code] of bad) {
+      const res = await post({ ...base, options: { sni: "a.example.com", ...extra }, idempotencyKey: "bad-" + code + JSON.stringify(extra) });
+      assert.equal(res.statusCode, 400, JSON.stringify(extra) + res.body);
+      assert.equal(JSON.parse(res.body).error.code, code, JSON.stringify(extra));
+    }
+    for (const protocol of ["hysteria2", "tuic"]) {
+      const res = await post({ ...base, protocol, options: { sni: "a.example.com", paddingScheme: scheme }, idempotencyKey: "other-" + protocol });
+      assert.equal(res.statusCode, 400, protocol + res.body);
+      assert.equal(JSON.parse(res.body).error.code, "invalid_options");
+    }
+    ctx.execParams = null;
+    const ok = await post({ ...base, options: { sni: "a.example.com", paddingScheme: scheme, idleSessionCheckInterval: 20, idleSessionTimeout: 60, minIdleSession: 2 }, idempotencyKey: "anytls-ok" });
+    assert.equal(ok.statusCode, 202, ok.body);
+    const request = decodeRequest(ctx.execParams.command);
+    assert.deepEqual(request.instance.options, { sni: "a.example.com", paddingScheme: scheme, idleSessionCheckInterval: 20, idleSessionTimeout: 60, minIdleSession: 2 });
+  });
+});
+
+test("AnyTLS idle-session options reach Mihomo and sing-box subscriptions", () => {
+  const { buildSubscription } = require("../kns/subscription");
+  const node = { id: "any", machineUuid: "m", name: "any1", protocol: "anytls", enabled: true, publish: true, listen: { port: 8443, transport: "tcp" }, endpoint: { host: "any.example.com", port: 8443 },
+    credential: { type: "password", value: "pw" }, tls: { security: "tls", sni: "any.example.com" }, options: { idleSessionCheckInterval: 20, idleSessionTimeout: 60, minIdleSession: 2 }, health: { state: "healthy" }, tags: [] };
+  const dec = () => { throw new Error("plaintext"); };
+  const mihomo = buildSubscription({ legacyNodes: [], instances: [node] }, { instanceIds: null }, "mihomo-full", dec).body;
+  assert.match(mihomo, /type: "anytls"/);
+  assert.match(mihomo, /idle-session-check-interval: 20/);
+  assert.match(mihomo, /idle-session-timeout: 60/);
+  assert.match(mihomo, /min-idle-session: 2/);
+  const outbound = JSON.parse(buildSubscription({ legacyNodes: [], instances: [node] }, { instanceIds: null }, "singbox-full", dec).body).outbounds.find((item) => item.type === "anytls");
+  assert.equal(outbound.idle_session_check_interval, "20s");
+  assert.equal(outbound.idle_session_timeout, "60s");
+  assert.equal(outbound.min_idle_session, 2);
+  const plain = { ...node, options: {} };
+  const bare = JSON.parse(buildSubscription({ legacyNodes: [], instances: [plain] }, { instanceIds: null }, "singbox-full", dec).body).outbounds.find((item) => item.type === "anytls");
+  assert.equal("idle_session_timeout" in bare, false, "defaults are not written out");
+});

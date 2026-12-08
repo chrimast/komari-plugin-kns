@@ -800,3 +800,17 @@ test("a node's own endpoint draft can be submitted during takeover", async () =>
   await context.importLegacyNode({ uuid: "machine", policy: {}, discoveredAt: new Date().toISOString() }, { tag: "old-tag" }, {});
   assert.equal(sent.length, 1, "a different unsaved draft blocks takeover");
 });
+
+test("install ports start from the VLESS port: template port first, otherwise one random high port", () => {
+  const context = vm.createContext({ URL, Set, state: { jobs: [] }, latestServerSnapshot: null, crypto: require("node:crypto").webcrypto });
+  vm.runInContext(between("  let installRandomPort=0;", "  function recomputeAutoPorts("), context);
+  const none = { tcp: new Set(), udp: new Set() };
+  assert.equal(context.defaultInstallStart({ settings: { defaultNode: { listenPort: 8443 } } }, none), 8443);
+  const first = context.defaultInstallStart({ settings: { defaultNode: { listenPort: 0 } } }, none);
+  assert.ok(first >= 20000 && first <= 59999, "random high port " + first);
+  assert.equal(context.defaultInstallStart({ settings: { defaultNode: {} } }, none), first, "the random port is kept while it is free");
+  const busy = { tcp: new Set([first]), udp: new Set() };
+  const next = context.defaultInstallStart({ settings: { defaultNode: {} } }, busy);
+  assert.notEqual(next, first);
+  assert.ok(next >= 20000 && next <= 59999);
+});

@@ -2,6 +2,12 @@
 
 This file records public releases. Private development history before the first public release is intentionally not included.
 
+## [1.4.3] - Unreleased
+
+- Install-node protocol list: Trojan and VMess are removed. Every protocol's listen port now follows the VLESS port: the template port when set, otherwise one random high port (20000-59999) picked once and reused, and it skips ports already in use. A port you type by hand is kept.
+- AnyTLS gains a Padding scheme (written into the sing-box inbound; needs OneBox 1.0.17) and idle-session check interval / timeout / minimum idle sessions (written into the Mihomo and sing-box subscriptions).
+- `.protocol-fields` no longer sets `display:grid` itself.
+
 ## [1.4.2] - 2026-12-07
 
 - The OneBox installer is now always fetched from `chrimast/onebox` `main`; the pinned commit and SHA-256 are gone, so a new OneBox release no longer needs a matching KNS release. OneBox script updates take the script just downloaded as the target (OneBox `1.0.16`). Trade-off: whatever is on that branch runs as root on the probes.

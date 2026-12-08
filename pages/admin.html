@@ -230,7 +230,7 @@
     .protocol-card.selected { border-color:var(--blue); background:var(--blue-soft); box-shadow:0 0 0 1px var(--blue); }
     .protocol-card>label:first-child { display:flex; align-items:center; gap:7px; color:var(--ink); font-weight:750; }
     .protocol-card>label:first-child input { margin:0; }
-    .protocol-fields { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:9px; margin-top:9px; }
+    .protocol-fields { grid-template-columns:repeat(2,minmax(0,1fr)); gap:9px; margin-top:9px; }
     .protocol-fields label { font-size:11.5px; }
     .protocol-advanced-summary { display:block; margin-top:8px; padding-top:7px; border-top:1px dashed var(--line); color:var(--muted); font-size:11px; line-height:1.6; }
     .advanced-reset { margin-top:8px; }
@@ -1037,8 +1037,6 @@
     {id:"vless",name:"VLESS Reality",transport:"TCP",needsSni:false},
     {id:"vless-xhttp",name:"VLESS XHTTP Reality",transport:"TCP",needsSni:false},
     {id:"hysteria2",name:"Hysteria2",transport:"UDP",needsSni:true},
-    {id:"trojan",name:"Trojan",transport:"TCP",needsSni:true},
-    {id:"vmess",name:"VMess",transport:"TCP",needsSni:true},
     {id:"shadowsocks",name:"Shadowsocks",transport:"TCP + UDP",needsSni:false},
     {id:"tuic",name:"TUIC",transport:"UDP",needsSni:true},
     {id:"anytls",name:"AnyTLS",transport:"TCP",needsSni:true}
@@ -1080,7 +1078,7 @@
         options.handshakePort=number('[data-protocol-handshake-port="'+id+'"]',443);
         const alpn=list('[data-protocol-alpn="'+id+'"]');if(alpn.length)options.alpn=alpn;
         if(id==="vless-xhttp"){options.xhttpMode=value('[data-protocol-xhttp-mode="'+id+'"]')||"auto";const xhttpPath=value('[data-protocol-xhttp-path="'+id+'"]');if(xhttpPath)options.xhttpPath=xhttpPath;options.paddingBytes=value('[data-protocol-padding="'+id+'"]')||"100-1000";options.encryption=value('[data-protocol-encryption="'+id+'"]')||"native";if(options.encryption!=="none")options.encryptionAuth=value('[data-protocol-encryption-auth="'+id+'"]')||"x25519";}
-      } else if(["hysteria2","trojan","vmess","tuic","anytls"].includes(id)){
+      } else if(["hysteria2","tuic","anytls"].includes(id)){
         options.sni=value('[data-protocol-sni="'+id+'"]');
         const alpn=list('[data-protocol-alpn="'+id+'"]');if(alpn.length)options.alpn=alpn;
         if(checked('[data-protocol-allow-insecure="'+id+'"]'))options.allowInsecure=true;
@@ -1089,7 +1087,10 @@
           options.downMbps=number('[data-protocol-down-mbps="'+id+'"]');
           const obfs=value('[data-protocol-obfs="'+id+'"]');if(obfs){options.obfs=obfs;options.obfsPassword=value('[data-protocol-obfs-password="'+id+'"]');}
         }
-        if(id==="vmess"){options.alterId=number('[data-protocol-alter-id="'+id+'"]');options.cipher=value('[data-protocol-cipher="'+id+'"]')||"auto";}
+        if(id==="anytls"){
+          const scheme=value('[data-protocol-padding-scheme="'+id+'"]').split(/\r?\n/).map((line)=>line.trim()).filter(Boolean);if(scheme.length)options.paddingScheme=scheme;
+          for(const [key,attr] of [["idleSessionCheckInterval","idle-check"],["idleSessionTimeout","idle-timeout"],["minIdleSession","min-idle"]]){const amount=number('[data-protocol-'+attr+'="'+id+'"]');if(amount>0)options[key]=amount;}
+        }
         if(id==="tuic"){options.congestionControl=value('[data-protocol-congestion="'+id+'"]')||"bbr";options.udpRelayMode=value('[data-protocol-udp-relay="'+id+'"]')||"native";}
       } else if(id==="shadowsocks"){
         options.method=value('[data-protocol-method="'+id+'"]')||"aes-128-gcm";
@@ -1142,15 +1143,15 @@
         const obfsPass=document.createElement("input");obfsPass.placeholder="obfs 密码";obfsPass.dataset.protocolObfsPassword=spec.id;const obfsPassLabel=addAdvanced("Obfs 密码",obfsPass,"仅 obfs=salamander 时使用。");
         const syncObfs=()=>{obfsPassLabel.hidden=obfs.value!=="salamander";refreshProtocolAdvanced();};obfs.addEventListener("change",syncObfs);syncObfs();
       }
-      if(["trojan","anytls"].includes(spec.id)){
+      if(spec.id==="anytls"){
         const alpn=document.createElement("input");alpn.placeholder="h2,http/1.1";alpn.dataset.protocolAlpn=spec.id;addAdvanced("ALPN",alpn,"逗号分隔；留空使用 h2,http/1.1。");
         const insecure=document.createElement("input");insecure.type="checkbox";insecure.dataset.protocolAllowInsecure=spec.id;addAdvanced("跳过证书校验",insecure,"仅客户端使用。");
-      }
-      if(spec.id==="vmess"){
-        const alpn=document.createElement("input");alpn.placeholder="h2,http/1.1";alpn.dataset.protocolAlpn=spec.id;addAdvanced("ALPN",alpn,"逗号分隔；留空使用 h2,http/1.1。");
-        const insecure=document.createElement("input");insecure.type="checkbox";insecure.dataset.protocolAllowInsecure=spec.id;addAdvanced("跳过证书校验",insecure,"仅客户端使用。");
-        const alter=document.createElement("input");alter.type="number";alter.min="0";alter.max="65535";alter.value="0";alter.dataset.protocolAlterId=spec.id;alter.dataset.defaultValue="0";addAdvanced("alterId",alter,"默认 0；仅旧客户端需要调整。");
-        const cipher=selectField([["auto","auto（推荐）"],["aes-128-gcm","aes-128-gcm"],["chacha20-poly1305","chacha20-poly1305"],["zero","zero"],["none","none"]]);cipher.dataset.protocolCipher=spec.id;addAdvanced("加密方式",cipher);
+        if(spec.id==="anytls"){
+          const scheme=document.createElement("textarea");scheme.rows=4;scheme.placeholder="留空使用 sing-box 默认方案；每行一条，例如\nstop=8\n0=30-30\n1=100-400";scheme.dataset.protocolPaddingScheme=spec.id;addAdvanced("Padding 方案（可选）",scheme,"服务端下发给客户端；必须恰好一行 stop=N，其余为 序号=长度范围。");
+          const idleCheck=document.createElement("input");idleCheck.type="number";idleCheck.min="1";idleCheck.max="86400";idleCheck.placeholder="默认 30";idleCheck.dataset.protocolIdleCheck=spec.id;addAdvanced("空闲会话检查间隔（秒）",idleCheck,"写入订阅，由客户端使用。");
+          const idleTimeout=document.createElement("input");idleTimeout.type="number";idleTimeout.min="1";idleTimeout.max="86400";idleTimeout.placeholder="默认 30";idleTimeout.dataset.protocolIdleTimeout=spec.id;addAdvanced("空闲会话超时（秒）",idleTimeout,"写入订阅，由客户端使用。");
+          const minIdle=document.createElement("input");minIdle.type="number";minIdle.min="0";minIdle.max="100";minIdle.placeholder="默认 0";minIdle.dataset.protocolMinIdle=spec.id;addAdvanced("最少保留空闲会话",minIdle,"写入订阅，由客户端使用。");
+        }
       }
       if(spec.id==="tuic"){
         const alpn=document.createElement("input");alpn.placeholder="h3";alpn.dataset.protocolAlpn=spec.id;addAdvanced("ALPN",alpn,"逗号分隔；留空使用 h3。");
@@ -1196,8 +1197,20 @@
     const first=host.querySelector('[data-protocol-select="true"]:checked');if(first)first.closest(".protocol-card").classList.add("selected");
     refreshProtocolAdvanced();
   }
+  let installRandomPort=0;
+  // Every protocol starts from the VLESS port. A template port wins; an empty template means one random high port per session.
+  function defaultInstallStart(snapshot,occupancy){
+    const configured=Number(snapshot.settings&&snapshot.settings.defaultNode&&snapshot.settings.defaultNode.listenPort)||0;
+    if(configured>0)return configured;
+    const busy=new Set([...(occupancy&&occupancy.tcp||[]),...(occupancy&&occupancy.udp||[])]);
+    if(!installRandomPort||busy.has(installRandomPort)){
+      const pick=()=>20000+(crypto.getRandomValues(new Uint32Array(1))[0]%40000);
+      installRandomPort=pick();for(let attempt=0;attempt<100&&busy.has(installRandomPort);attempt+=1)installRandomPort=pick();
+    }
+    return installRandomPort;
+  }
   function recomputeAutoPorts(){
-    const snapshot=latestServerSnapshot||state;if(!snapshot)return;const machines=selectedMachineIds().map((uuid)=>snapshot.machines.find((item)=>item.uuid===uuid)).filter(Boolean);const machineIds=machines.filter(machineInstallSelectable).map((machine)=>machine.uuid);const occupancy=listenPortOccupancy(installInventory(snapshot),machineIds);const start=Number(snapshot.settings&&snapshot.settings.defaultNode&&snapshot.settings.defaultNode.listenPort)||443;
+    const snapshot=latestServerSnapshot||state;if(!snapshot)return;const machines=selectedMachineIds().map((uuid)=>snapshot.machines.find((item)=>item.uuid===uuid)).filter(Boolean);const machineIds=machines.filter(machineInstallSelectable).map((machine)=>machine.uuid);const occupancy=listenPortOccupancy(installInventory(snapshot),machineIds);const vlessPort=document.querySelector('[data-protocol-port="vless"]');const start=vlessPort&&vlessPort.dataset.autoGenerated==="false"&&Number(vlessPort.value)>0?Number(vlessPort.value):defaultInstallStart(snapshot,occupancy);
     const selected=selectedProtocolIds().map((id)=>{const field=document.querySelector('[data-protocol-port="'+id+'"]');const value=field&&Number(field.value);return {id,transport:protocolTransport(id),manual:field&&field.dataset.autoGenerated==="false"?value:0,field};}).filter((spec)=>spec.field);
     const assigned=assignAutoPorts(start,selected,occupancy);
     for(const spec of selected){if(spec.field.dataset.autoGenerated!=="false"){spec.field.value=String(assigned[spec.id]);spec.field.dataset.autoGenerated="true";}}

@@ -32,6 +32,7 @@ const RUNTIME_ENGINES = { "onebox-main": "sing-box", "onebox-xray": "xray" };
 const ONEBOX_ENGINES = new Set(["sing-box", "xray"]);
 const XHTTP_MODES = ["auto", "packet-up", "stream-up", "stream-one"];
 const XHTTP_OPTION_KEYS = ["xhttpPath", "xhttpMode", "paddingBytes", "encryption", "encryptionAuth"];
+const ANYTLS_OPTION_KEYS = ["paddingScheme", "idleSessionCheckInterval", "idleSessionTimeout", "minIdleSession"];
 function runtimeIdForProtocol(protocol) { return protocol === "vless-xhttp" ? "onebox-xray" : "onebox-main"; }
 function runtimeEngineFor(runtimeId) { return RUNTIME_ENGINES[runtimeId || "onebox-main"] || "sing-box"; }
 function isOneboxRuntimeId(runtimeId) { return Object.prototype.hasOwnProperty.call(RUNTIME_ENGINES, runtimeId || "onebox-main"); }
@@ -1239,7 +1240,7 @@ function validateProtocolSettings(body) {
   const port = Number(body.listenPort || body.port);
   if (!Number.isInteger(port) || port < 1 || port > 65535) fail("invalid_port", "监听端口必须在 1–65535 之间。", 400);
   const options = body.options && typeof body.options === "object" ? body.options : {};
-  const allowedOptions = new Set(["security", "sni", "method", "alpn", "allowInsecure", "flow", "fingerprint", "spiderX", "handshakeServer", "handshakePort", "upMbps", "downMbps", "obfs", "obfsPassword", "alterId", "cipher", "congestionControl", "udpRelayMode", ...XHTTP_OPTION_KEYS]);
+  const allowedOptions = new Set(["security", "sni", "method", "alpn", "allowInsecure", "flow", "fingerprint", "spiderX", "handshakeServer", "handshakePort", "upMbps", "downMbps", "obfs", "obfsPassword", "alterId", "cipher", "congestionControl", "udpRelayMode", ...XHTTP_OPTION_KEYS, ...ANYTLS_OPTION_KEYS]);
   if (Object.keys(options).some((key) => !allowedOptions.has(key))) fail("invalid_options", "存在 OneBox 不支持的选项。", 400);
   const sni = options.sni ? validHostname(options.sni) : "";
   if (options.sni && !sni) fail("invalid_sni", "SNI 必须是域名。", 400);
@@ -1278,6 +1279,15 @@ function validateProtocolSettings(body) {
     if (options.encryptionAuth != null && !["x25519", "mlkem768"].includes(options.encryptionAuth)) fail("invalid_encryption_auth", "encryptionAuth 只支持 x25519 或 mlkem768。", 400);
     if (options.encryption === "none" && options.encryptionAuth != null) fail("invalid_encryption_auth", "encryption=none 时不能指定 encryptionAuth。", 400);
   } else if (XHTTP_OPTION_KEYS.some((keyName) => options[keyName] != null)) fail("invalid_options", "xhttp 与 encryption 选项仅适用于 VLESS XHTTP Reality。", 400);
+  if (protocol === "anytls") {
+    if (options.paddingScheme != null) {
+      const scheme = options.paddingScheme;
+      if (!Array.isArray(scheme) || scheme.length < 1 || scheme.length > 32 || !scheme.every((line) => typeof line === "string" && /^(stop|\d{1,3})=[0-9c,-]{1,200}$/.test(line)) || scheme.filter((line) => line.startsWith("stop=")).length !== 1) fail("invalid_padding_scheme", "AnyTLS Padding 方案必须是 1–32 条规则（如 0=30-30），且恰好包含一条 stop=N。", 400);
+    }
+    for (const keyName of ["idleSessionCheckInterval", "idleSessionTimeout", "minIdleSession"]) {
+      if (options[keyName] != null && (!Number.isInteger(options[keyName]) || options[keyName] < (keyName === "minIdleSession" ? 0 : 1) || options[keyName] > (keyName === "minIdleSession" ? 100 : 86400))) fail("invalid_" + keyName, keyName + (keyName === "minIdleSession" ? " 必须是 0–100 的整数。" : " 必须是 1–86400 秒的整数。"), 400);
+    }
+  } else if (ANYTLS_OPTION_KEYS.some((keyName) => options[keyName] != null)) fail("invalid_options", "Padding 方案与空闲会话参数仅适用于 AnyTLS。", 400);
   const listenAddress = String(body.listenAddress || "::");
   if (!["::", "0.0.0.0", "127.0.0.1", "::1"].includes(listenAddress)) fail("invalid_listen_address", "监听地址只允许 ::、0.0.0.0、127.0.0.1 或 ::1。", 400);
   return { protocol, port, transport: definition.transport, options: Object.assign({}, options, { sni }), listenAddress };

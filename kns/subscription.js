@@ -121,6 +121,12 @@ function commonProxy(instance) {
       proxy.password = credValue(credential, ["password", "value"]);
       proxy.sni = sni;
       proxy.udp = true;
+      if (protocol === "anytls") {
+        const anytlsOptions = instance.options || {};
+        if (Number(anytlsOptions.idleSessionCheckInterval) > 0) proxy["idle-session-check-interval"] = Number(anytlsOptions.idleSessionCheckInterval);
+        if (Number(anytlsOptions.idleSessionTimeout) > 0) proxy["idle-session-timeout"] = Number(anytlsOptions.idleSessionTimeout);
+        if (Number(anytlsOptions.minIdleSession) > 0) proxy["min-idle-session"] = Number(anytlsOptions.minIdleSession);
+      }
       const tlsAlpn = alpnValue(instance, tls, []);
       if (tlsAlpn.length) proxy.alpn = tlsAlpn;
       if (security) proxy.tls = true;
@@ -312,6 +318,11 @@ function singbox(allProxies, full) {
         if (proxy.down) item.down_mbps = Number(String(proxy.down).replace(/[^0-9]/g, "")) || undefined;
         if (proxy.obfs) item.obfs = { type: proxy.obfs, password: proxy["obfs-password"] || "" };
       }
+    }
+    if (proxy.type === "anytls") {
+      if (proxy["idle-session-check-interval"]) item.idle_session_check_interval = proxy["idle-session-check-interval"] + "s";
+      if (proxy["idle-session-timeout"]) item.idle_session_timeout = proxy["idle-session-timeout"] + "s";
+      if (proxy["min-idle-session"]) item.min_idle_session = proxy["min-idle-session"];
     }
     if (proxy.network && proxy.network !== "tcp") item.transport = { type: proxy.network };
     return item;
