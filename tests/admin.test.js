@@ -814,3 +814,16 @@ test("install ports start from the VLESS port: template port first, otherwise on
   assert.notEqual(next, first);
   assert.ok(next >= 20000 && next <= 59999);
 });
+
+test("machine list has one compact card grid: no layout switch, no single-column or compact-list mode", () => {
+  for (const gone of ["machineLayoutSwitch", "data-machine-layout", "machine-layout-switch", "machineViewMode", "setMachineViewMode", "kns-machine-view", "data-layout", "三列卡片", "单列卡片", "紧凑列表"]) {
+    assert.equal(source.includes(gone), false, gone + " must be removed");
+  }
+  assert.match(source, /<div id="machineRows" class="machine-list">/);
+  assert.match(source, /#machineRows\s*\{[^}]*repeat\(3,minmax\(0,1fr\)\)/);
+  assert.match(source, /#machineRows\s*\{[^}]*repeat\(2,minmax\(0,1fr\)\)/, "two columns on narrower screens");
+  const cardPadding = /\.machine-card\s*\{[^}]*padding:(\d+)px (\d+)px/.exec(source);
+  assert.ok(cardPadding && Number(cardPadding[1]) <= 10 && Number(cardPadding[2]) <= 12, "machine card padding stays compact");
+  const readme = fs.readFileSync(path.join(__dirname, "../README.md"), "utf8") + fs.readFileSync(path.join(__dirname, "../docs/user-guide.md"), "utf8");
+  assert.equal(/单列卡片|紧凑列表|三列卡片/.test(readme), false, "docs no longer mention the removed layouts");
+});

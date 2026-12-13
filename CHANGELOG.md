@@ -2,6 +2,11 @@
 
 This file records public releases. Private development history before the first public release is intentionally not included.
 
+## [1.4.5] - 2026-12-13
+
+- Machines & nodes: the machine list is more compact (tighter cards, gaps, buttons and node rows; empty status lines no longer take space; the always-visible permission hint is now only a tooltip). It stays a three-column grid on wide screens and falls back to two / one column on narrow ones.
+- Removed the "单列卡片" and "紧凑列表" display modes, the layout switch, its saved `kns-machine-view` preference and the related code and styles.
+
 ## [1.4.4] - 2026-12-08
 
 - AnyTLS can use Reality (needs OneBox `1.0.19`, sing-box only): choose "Reality" under Transport security in the install-node advanced options. No domain or certificate is needed and the SNI may be left empty for automatic selection; fingerprint, handshake domain and handshake port are available. The node is emitted to v2rayN, v2rayNG, sing-box and the plain URI list. Mihomo, Stash, Loon and Shadowrocket have no AnyTLS + Reality and skip it (counted as skipped); Surge never supported AnyTLS.

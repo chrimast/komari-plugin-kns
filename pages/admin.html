@@ -151,47 +151,36 @@
     td code { overflow-wrap:anywhere; }
 
     /* ===== machine / node ===== */
-    .machine-list { display:grid; gap:12px; }
-    .machine-list[data-layout="grid3"] { grid-template-columns:repeat(3,minmax(0,1fr)); }
-    .machine-list[data-layout="single"] { grid-template-columns:minmax(0,1fr); }
-    .machine-list[data-layout="list"] { grid-template-columns:minmax(0,1fr); gap:6px; }
+    .machine-list { display:grid; gap:8px; }
     .machine-toolbar { display:flex; align-items:flex-end; gap:10px; flex-wrap:wrap; margin:16px 0 12px; }
     .machine-toolbar>label { min-width:132px; flex:1 1 145px; font-size:11px; }
     .machine-toolbar>.machine-search { flex:2 1 220px; }
     .machine-toolbar .machine-unmanaged-toggle { display:flex; align-items:center; gap:5px; flex:0 1 auto; min-height:39px; white-space:nowrap; }
-    .machine-layout-switch { flex:none; }
-    .machine-card .discovery-summary { margin-top:12px; padding:11px; border:1px solid var(--line); border-radius:11px; background:var(--alt); }
+    .machine-card .discovery-summary { margin-top:8px; padding:8px 10px; border:1px solid var(--line); border-radius:11px; background:var(--alt); }
     .discovery-summary>strong { display:block; font-size:12px; }
     .discovery-summary .result-item { margin-top:8px; background:var(--surface); }
     .discovery-summary .discovery-disclosure { margin:7px 0; }
-    .machine-list[data-layout="grid3"] .machine-card { padding:14px; }
-    .machine-list[data-layout="grid3"] .machine-nodes { margin-top:10px; }
-    .machine-list[data-layout="list"] .machine-card { display:grid; grid-template-columns:minmax(220px,1.1fr) minmax(180px,1fr) minmax(210px,auto); gap:5px 14px; align-items:center; padding:10px 14px; border-radius:11px; }
-    .machine-list[data-layout="list"] .machine-card>.machine-heading { grid-column:1; }
-    .machine-list[data-layout="list"] .machine-card>p:not(.inline-result) { grid-column:2; margin:0; }
-    .machine-list[data-layout="list"] .machine-card>.machine-tools { grid-column:3; margin:0; }
-    .machine-list[data-layout="list"] .machine-card>.inline-result { grid-column:1/-1; margin:0; }
-    .machine-list[data-layout="list"] .machine-card>.machine-nodes,
-    .machine-list[data-layout="list"] .machine-card>.machine-advanced,
-    .machine-list[data-layout="list"] .machine-card>.job-history,
-    .machine-list[data-layout="list"] .machine-card>.discovery-summary { grid-column:1/-1; width:100%; }
-    .machine-card { border:2px solid var(--machine-border); border-radius:var(--radius); padding:16px 18px; background:var(--surface); box-shadow:var(--machine-shadow); }
+    .machine-card { border:1px solid var(--machine-border); border-radius:var(--radius); padding:10px 12px; background:var(--surface); box-shadow:var(--machine-shadow); }
+    .machine-card>p { margin:3px 0 0; }
+    .machine-card .inline-result:empty { min-height:0; margin:0; }
     .machine-card.highlight { outline:2px solid var(--blue); outline-offset:2px; }
-    .machine-heading,.node-heading { display:flex; align-items:flex-start; justify-content:space-between; gap:12px; flex-wrap:wrap; }
+    .machine-heading,.node-heading { display:flex; align-items:flex-start; justify-content:space-between; gap:6px 10px; flex-wrap:wrap; }
     .machine-heading h3,.node-heading h4 { margin:0; overflow-wrap:anywhere; }
     .machine-heading h3 { font-size:14px; font-weight:800; }
     .node-heading h4 { font-size:12.5px; font-weight:780; }
-    .machine-meta,.node-meta,.machine-tools { display:flex; align-items:center; gap:6px; flex-wrap:wrap; }
-    .machine-tools { margin-top:11px; }
+    .machine-meta,.node-meta,.machine-tools { display:flex; align-items:center; gap:4px 6px; flex-wrap:wrap; }
+    .machine-meta .pill { padding:2px 6px; font-size:10.5px; }
+    .machine-tools { margin-top:7px; }
+    .machine-tools button { min-height:28px; padding:5px 9px; font-size:12px; }
     .machine-tools label { display:inline-flex; align-items:center; gap:4px; font-size:11px; font-weight:600; color:var(--muted); }
-    .node-list { display:grid; gap:9px; margin-top:10px; }
-    .node-card { border:1px solid var(--line); border-radius:12px; padding:12px 14px; background:var(--alt); }
+    .node-list { display:grid; gap:6px; margin-top:6px; }
+    .node-card { border:1px solid var(--line); border-radius:10px; padding:8px 10px; background:var(--alt); }
     .node-card.highlight { outline:2px solid var(--blue); outline-offset:2px; }
     .node-card p { font-size:12px; }
-    .node-actions { margin-top:9px; }
-    .machine-nodes,.machine-advanced { margin-top:12px; }
-    .machine-advanced { border-top:1px solid var(--line); padding-top:12px; }
-    .machine-nodes>summary,.machine-advanced>summary,.advanced-fields>summary,.job-history>summary,.operation-optional-fields>summary { cursor:pointer; font-weight:750; color:var(--ink-2); padding:4px 0; }
+    .node-actions { margin-top:6px; }
+    .machine-nodes,.machine-advanced { margin-top:8px; }
+    .machine-advanced { border-top:1px solid var(--line); padding-top:8px; }
+    .machine-nodes>summary,.machine-advanced>summary,.advanced-fields>summary,.job-history>summary,.operation-optional-fields>summary { cursor:pointer; font-weight:750; color:var(--ink-2); padding:2px 0; }
     .machine-search { min-width:min(100%,230px); font-weight:650; }
     .machine-toolbar { display:flex; flex-wrap:wrap; gap:10px; align-items:flex-end; margin:0 0 14px; }
     .machine-toolbar > label,.machine-toolbar > .filter-field { flex:0 1 175px; min-width:0; font-size:11.5px; }
@@ -213,12 +202,8 @@
     .filter-option[aria-selected="true"] { background:var(--blue-soft); color:var(--blue); }
     .machine-unmanaged-toggle { display:flex; align-items:center; gap:6px; flex:0 0 auto; padding-bottom:9px; font-weight:600; }
     .machine-unmanaged-toggle input { margin:0; }
-    .machine-layout-switch { margin-left:auto; }
-    .machine-layout-switch button { min-height:28px; padding:6px 9px; }
-    #machineRows[data-layout="grid3"] { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:12px; }
-    #machineRows[data-layout="single"],#machineRows[data-layout="list"] { display:grid; grid-template-columns:1fr; gap:12px; }
-    #machineRows[data-layout="list"] .machine-card { padding:12px 14px; }
-    .job-history { margin-top:12px; }
+    #machineRows { grid-template-columns:repeat(3,minmax(0,1fr)); gap:8px; }
+    .job-history { margin-top:8px; }
     .job-history > strong { display:block; margin:8px 0; font-size:12px; }
 
     /* ===== install wizard / protocols ===== */
@@ -350,8 +335,7 @@
       .topbar { padding:0 24px; }
       .grid { grid-template-columns:repeat(2,minmax(0,1fr)); }
       .metrics { grid-template-columns:repeat(2,minmax(0,1fr)); }
-      .machine-list[data-layout="grid3"] { grid-template-columns:repeat(2,minmax(0,1fr)); }
-      #machineRows[data-layout="grid3"] { grid-template-columns:repeat(2,minmax(0,1fr)); }
+      #machineRows { grid-template-columns:repeat(2,minmax(0,1fr)); }
     }
     @media (max-width:820px) {
       .sidebar { width:100%; height:auto; position:sticky; top:0; flex-direction:row; align-items:center; gap:8px; padding:8px 12px; border-right:0; border-bottom:1px solid var(--line); }
@@ -366,13 +350,7 @@
       .page-head { align-items:flex-start; }
       .page-head h1 { font-size:23px; }
       .home-subscription { grid-template-columns:1fr; }
-      .machine-list[data-layout="grid3"] { grid-template-columns:repeat(2,minmax(0,1fr)); }
-      .machine-list[data-layout="list"] .machine-card { grid-template-columns:minmax(0,1fr) auto; }
-      .machine-list[data-layout="list"] .machine-card>.machine-heading { grid-column:1; }
-      .machine-list[data-layout="list"] .machine-card>p:not(.inline-result) { grid-column:1; }
-      .machine-list[data-layout="list"] .machine-card>.machine-tools { grid-column:2; grid-row:1 / span 3; }
-      #machineRows[data-layout="grid3"] { grid-template-columns:1fr; }
-      .machine-layout-switch { margin-left:0; }
+      #machineRows { grid-template-columns:minmax(0,1fr); }
     }
     @media (max-width:560px) {
       .content { padding:18px 12px 56px; }
@@ -381,18 +359,12 @@
       .theme-state { display:none; }
       .seg button { padding:5px 8px; }
       .grid,.deploy-protocols,.protocol-fields { grid-template-columns:1fr; }
-      .card,.machine-card { padding:14px; border-radius:13px; }
+      .card { padding:14px; border-radius:13px; }
+      .machine-card { padding:9px 10px; border-radius:11px; }
       .metrics { gap:9px; }
-      .machine-list[data-layout="grid3"] { grid-template-columns:minmax(0,1fr); }
       .machine-toolbar { align-items:stretch; }
       .machine-toolbar>label { flex-basis:calc(50% - 6px); }
       .machine-toolbar>.machine-search { flex-basis:100%; }
-      .machine-layout-switch { width:100%; }
-      .machine-layout-switch button { flex:1; padding:5px 6px; }
-      .machine-list[data-layout="list"] .machine-card { grid-template-columns:minmax(0,1fr); }
-      .machine-list[data-layout="list"] .machine-card>.machine-heading,
-      .machine-list[data-layout="list"] .machine-card>p:not(.inline-result),
-      .machine-list[data-layout="list"] .machine-card>.machine-tools { grid-column:1; grid-row:auto; }
       .metric { padding:14px; min-height:92px; }
       .metric strong { font-size:25px; }
       .page-head h1 { font-size:22px; }
@@ -409,7 +381,8 @@
     }
     @media (max-width:360px) {
       .content { padding:14px 10px 50px; }
-      .card,.machine-card { padding:11px; border-radius:11px; }
+      .card { padding:11px; border-radius:11px; }
+      .machine-card { padding:8px 9px; }
       h1 { font-size:20px; }
       button { padding:8px 10px; }
       .tab { padding:6px 7px; gap:6px; }
@@ -559,17 +532,12 @@
         <div class="filter-field"><span class="filter-label">OneBox 检测</span><div class="filter-select" data-filter-for="machineOneBoxFilter"><select id="machineOneBoxFilter" class="filter-native" tabindex="-1" aria-hidden="true"><option value="all">全部</option><option value="detected">检测到 OneBox</option><option value="none">扫描未发现入站</option><option value="unknown">未扫描或结果已过期</option></select><button type="button" class="filter-trigger" aria-haspopup="listbox" aria-expanded="false"><span class="filter-value">全部</span><svg class="filter-caret" viewBox="0 0 24 24" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></button><div class="filter-menu" role="listbox" hidden></div></div></div>
         <div class="filter-field"><span class="filter-label">协议</span><div class="filter-select" data-filter-for="machineProtocolFilter"><select id="machineProtocolFilter" class="filter-native" tabindex="-1" aria-hidden="true"><option value="all">全部协议</option></select><button type="button" class="filter-trigger" aria-haspopup="listbox" aria-expanded="false"><span class="filter-value">全部</span><svg class="filter-caret" viewBox="0 0 24 24" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></button><div class="filter-menu" role="listbox" hidden></div></div></div>
         <label class="machine-unmanaged-toggle"><input id="showUnmanagedMachines" type="checkbox" data-no-draft="true">显示不纳管机器</label>
-        <div class="seg machine-layout-switch" id="machineLayoutSwitch" role="group" aria-label="机器布局">
-          <button type="button" data-machine-layout="grid3" aria-pressed="true">三列卡片</button>
-          <button type="button" data-machine-layout="single" aria-pressed="false">单列卡片</button>
-          <button type="button" data-machine-layout="list" aria-pressed="false">紧凑列表</button>
-        </div>
       </div>
       <p id="machineFilterSummary" class="small muted" aria-live="polite"></p>
       <details class="machine-advanced"><summary>批量扫描与机器同步</summary><div class="actions"><button id="selectOnlineScans" class="secondary">全选在线机器</button><button id="clearScanSelection" class="secondary">清空选择</button><button id="scanLegacySelected" class="secondary">扫描所选机器已有节点</button><button id="reloadMachines" class="secondary">立即同步 Komari 机器</button></div><p id="scanBatchStatus" class="status small muted" role="status">KNS 每 15 秒自动同步 Komari 机器清单；删除或重新接入的机器会自动更新。此按钮可立即同步。只读扫描不会安装、修改或卸载节点。</p></details>
       <p id="batchClaimStatus" class="status muted" role="status"></p><div id="batchClaimResults" class="result-list"></div>
       <p class="small muted">“不纳管”机器默认隐藏。OneBox 检测状态来自最近 30 分钟的只读扫描；未扫描或结果过期不代表机器没有安装 OneBox。</p>
-      <div id="machineRows" class="machine-list" data-layout="grid3"><p class="muted empty-state">正在读取机器…</p></div>
+      <div id="machineRows" class="machine-list"><p class="muted empty-state">正在读取机器…</p></div>
     </div>
   </section>
 
@@ -1899,17 +1867,7 @@
     container.append(card);
   }
   const machineExpansion = new Map();
-  const machineViewModes = new Set(["grid3","single","list"]);
-  let machineViewMode = "grid3";
   let machineFocusOverrideUuid = "";
-  try { const saved=localStorage.getItem("kns-machine-view"); if(machineViewModes.has(saved))machineViewMode=saved; } catch (_) {}
-  function setMachineViewMode(mode) {
-    if(!machineViewModes.has(mode))return;
-    machineViewMode=mode;
-    const host=$("machineRows");if(host)host.dataset.layout=mode;
-    for(const button of document.querySelectorAll("[data-machine-layout]"))button.setAttribute("aria-pressed",String(button.dataset.machineLayout===mode));
-    try{localStorage.setItem("kns-machine-view",mode);}catch(_){}
-  }
   function machineScanFresh(machine) {
     const scannedAt=Date.parse(machine.discoveredAt||"");
     return Number.isFinite(scannedAt)&&scannedAt<=Date.now()&&Date.now()-scannedAt<=30*60*1000;
@@ -1946,7 +1904,6 @@
   function renderMachines(){
     rememberMachineExpansion();
     const host=$("machineRows");host.replaceChildren();
-    setMachineViewMode(machineViewMode);
     const query=String($("homeMachineSearch").value||"").trim().toLowerCase();
     const onlineFilter=$("machineOnlineFilter").value;
     const oneBoxFilter=$("machineOneBoxFilter").value;
@@ -1996,7 +1953,7 @@
       const install=actionButton("安装节点",()=>startInstallForMachine(machine.uuid));install.disabled=!machineInstallSelectable(machine)||state.settings.setupComplete!==true;install.title=machineInstallSelectable(machine)?"进入安装向导，自动只读核查后再确认安装":machine.online!==true?"机器当前离线或状态未知":"请先勾选并保存远程安装授权";
       const tools=el("div",null,"machine-tools");const scanButton=actionButton("扫描已有节点",()=>discoverLegacyNodes(machine));scanButton.disabled=removed||machine.online!==true;tools.append(install,scanButton);if(machine.autoProvision&&machine.autoProvision.state==="failed"){const retry=actionButton("重试自动安装",()=>retryAutoProvision(machine));retry.disabled=removed||machineHasUnconfirmedDispatch(machine.uuid);retry.title=machineHasUnconfirmedDispatch(machine.uuid)?"上一条远程命令结果未知，请先核查并处理任务提醒":"";tools.append(retry);}
       const scanLabel=el("label","加入批量扫描");const scanCheck=document.createElement("input");scanCheck.type="checkbox";scanCheck.dataset.noDraft="true";scanCheck.checked=legacyScanSelection.has(machine.uuid);scanCheck.disabled=removed||machine.online!==true;scanCheck.addEventListener("change",()=>{if(scanCheck.checked)legacyScanSelection.add(machine.uuid);else legacyScanSelection.delete(machine.uuid);});scanLabel.prepend(scanCheck);tools.append(scanLabel);
-      const deployLabel=el("label","允许远程安装");deployLabel.title="开启权限不会自动安装；仍需管理员主动提交任务。";const deploy=document.createElement("input");deploy.type="checkbox";deploy.checked=policy.deployAllowed===true;deploy.disabled=removed;deploy.dataset.policy="deploy";deployLabel.prepend(deploy);const savePolicy=actionButton("保存机器设置",()=>updatePolicy(machine.uuid,card));savePolicy.disabled=removed;tools.append(deployLabel,savePolicy,el("small",removed?"该机器已从 Komari 删除，设置只读。":"勾选只授权，不会自动安装。","muted small"));
+      const deployLabel=el("label","允许远程安装");deployLabel.title="开启权限不会自动安装；仍需管理员主动提交任务。";const deploy=document.createElement("input");deploy.type="checkbox";deploy.checked=policy.deployAllowed===true;deploy.disabled=removed;deploy.dataset.policy="deploy";deployLabel.prepend(deploy);const savePolicy=actionButton("保存机器设置",()=>updatePolicy(machine.uuid,card));savePolicy.disabled=removed;tools.append(deployLabel,savePolicy);if(removed)tools.append(el("small","该机器已从 Komari 删除，设置只读。","muted small"));
       card.append(tools);
       const blockers=el("section",null,"discovery-summary");blockers.dataset.dispatchReview="true";blockers.hidden=true;card.append(blockers);
       const discovered=Array.isArray(machine.discoveredNodes)?machine.discoveredNodes:[];
@@ -2013,7 +1970,7 @@
       }
       const statusData=localActionStatus.get("machine:"+machine.uuid);const status=el("p",statusData&&statusData.message||"","inline-result small "+(statusData&&statusData.kind||"muted"));status.dataset.machineStatus="true";status.setAttribute("role","status");card.append(status);
       const nodeList=el("div",null,"node-list");if(instances.length)for(const instance of instances)appendInstanceCard(nodeList,instance);else nodeList.append(el("p","这台机器还没有已登记节点。","muted small"));
-      const nodeDetails=el("details",null,"machine-nodes");nodeDetails.dataset.expansion="nodes";nodeDetails.open=machineExpansion.has(machine.uuid+":nodes")?machineExpansion.get(machine.uuid+":nodes"):machineViewMode==="single";nodeDetails.append(el("summary","代理实例（"+instances.length+"）"),nodeList);card.append(nodeDetails);
+      const nodeDetails=el("details",null,"machine-nodes");nodeDetails.dataset.expansion="nodes";nodeDetails.open=machineExpansion.has(machine.uuid+":nodes")?machineExpansion.get(machine.uuid+":nodes"):false;nodeDetails.append(el("summary","代理实例（"+instances.length+"）"),nodeList);card.append(nodeDetails);
       for(const removed of state.instances.filter((item)=>item.machineUuid===machine.uuid&&item.deletedAt&&operationJobs.has("instance:"+item.id))){const result=localActionStatus.get("instance:"+removed.id);const row=el("article",null,"node-card");row.dataset.instanceId=removed.id;row.append(el("strong",(removed.name||removed.id)+" · 已卸载"));const status=el("p",result&&result.message||"卸载结果请查看机器最近操作。","inline-result small "+(result&&result.kind||"muted"));status.dataset.instanceStatus="true";status.setAttribute("role","status");row.append(status);nodeList.append(row);}
       const jobs=state.jobs.filter((job)=>job.machineUuid===machine.uuid).slice(0,3);
       if(jobs.length){const jobBox=el("details",null,"job-history");jobBox.dataset.expansion="jobs";jobBox.open=machineExpansion.has(machine.uuid+":jobs")?machineExpansion.get(machine.uuid+":jobs"):false;jobBox.append(el("summary","最近操作（"+jobs.length+"） · "+jobStateLabel(jobs[0])));for(const job of jobs){const row=el("div",null,"result-item");row.append(el("span",jobStateLabel(job),job.state==="failed"||job.state==="needs_reconcile"?"error":""),el("p",friendlyJobMessage(job),"small"),el("small",(job.action||"操作")+" · "+job.id,"muted small"));const buttons=el("div",null,"row-actions");buttons.append(actionButton("详情",()=>showJobDetail(job)));if(job.canRetry){const retry=actionButton("安全重试",()=>retryJob(job),"danger");retry.disabled=removed;buttons.append(retry);}row.append(buttons);jobBox.append(row);}card.append(jobBox);}
@@ -2650,7 +2607,6 @@
   $("refresh").addEventListener("click",refresh);
   $("homeMachineSearch").addEventListener("input",()=>{if(draftScopes.size){setStatus("globalStatus","请先保存或放弃草稿，再筛选机器，避免丢失正在编辑的内容。","muted");return;}machineFocusOverrideUuid="";renderMachines();applySetupGate();});
   for(const filter of [$("machineRegionFilter"),$("machineVirtualizationFilter"),$("machineOnlineFilter"),$("machineOneBoxFilter"),$("machineProtocolFilter"),$("showUnmanagedMachines")])filter.addEventListener("change",()=>{if(draftScopes.size){setStatus("globalStatus","请先保存或放弃草稿，再筛选机器。","muted");return;}machineFocusOverrideUuid="";renderMachines();applySetupGate();});
-  $("machineLayoutSwitch").addEventListener("click",(event)=>{const button=event.target.closest("[data-machine-layout]");if(button)setMachineViewMode(button.dataset.machineLayout);});
   $("startInstall").addEventListener("click",()=>startInstallForMachine());
   $("manageSubscriptions").addEventListener("click",()=>document.querySelector('[data-panel="subscriptions"]').click());
   $("createHomeSubscriptionLink").addEventListener("click",createHomeSubscriptionLink);
