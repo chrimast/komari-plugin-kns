@@ -843,8 +843,17 @@ test("machine list has one compact card grid: no layout switch, no single-column
     assert.equal(source.includes(gone), false, gone + " must be removed");
   }
   assert.match(source, /<div id="machineRows" class="machine-list">/);
-  assert.match(source, /#machineRows\s*\{[^}]*repeat\(3,minmax\(0,1fr\)\)/);
-  assert.match(source, /#machineRows\s*\{[^}]*repeat\(2,minmax\(0,1fr\)\)/, "two columns on narrower screens");
+  const grid = /#machineRows\s*\{[^}]*grid-template-columns:repeat\(auto-fit,minmax\(max\((\d+)px,calc\(\(100% - (\d+)px\) \/ (\d+)\)\),1fr\)\)[^}]*gap:(\d+)px/.exec(source);
+  assert.ok(grid, "machine grid is auto-fit with a minimum card width");
+  const [, minWidth, reserved, columns, gap] = grid.map(Number);
+  assert.equal(columns, 4, "four columns on wide screens");
+  assert.equal(reserved, gap * (columns - 1), "the 4-column width accounts for exactly the gaps");
+  // The column count the browser derives from the container width: at most 4, down to 1.
+  const count = (width) => Math.max(1, Math.min(columns, Math.floor((width + gap) / (Math.max(minWidth, (width - reserved) / columns) + gap))));
+  assert.deepEqual([1302, 1100, 900, 700, 500, 336].map(count), [4, 4, 3, 2, 1, 1]);
+  assert.doesNotMatch(source, /#machineRows\s*\{[^}]*repeat\([123],/, "no fixed 1-3 column rule is left");
+  const styles = source.slice(source.indexOf("<style>"), source.indexOf("</style>"));
+  assert.doesNotMatch(styles.slice(styles.indexOf("@media (max-width:1100px)")), /#machineRows/, "the grid needs no media-query overrides");
   const cardPadding = /\.machine-card\s*\{[^}]*padding:(\d+)px (\d+)px/.exec(source);
   assert.ok(cardPadding && Number(cardPadding[1]) <= 10 && Number(cardPadding[2]) <= 12, "machine card padding stays compact");
   const readme = fs.readFileSync(path.join(__dirname, "../README.md"), "utf8") + fs.readFileSync(path.join(__dirname, "../docs/user-guide.md"), "utf8");

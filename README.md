@@ -41,7 +41,7 @@ flowchart LR
 <a id="workbench"></a>
 ## 🖥️ 工作台
 
-机器按 Komari 服务器列表排序。你可以按在线状态、OneBox、协议和机器标签筛选，机器以紧凑卡片排布（宽屏三列，窄屏自动两列或单列）。机器从 Komari 删除后，KNS 同步清除其机器和节点记录，节点也会从订阅中移除；这不会卸载远程机器上的 OneBox。
+机器按 Komari 服务器列表排序。你可以按在线状态、OneBox、协议和机器标签筛选，机器以紧凑卡片排布（宽屏最多四列，随窗口宽度自动减为三、二、一列）。机器从 Komari 删除后，KNS 同步清除其机器和节点记录，节点也会从订阅中移除；这不会卸载远程机器上的 OneBox。
 
 <img alt="KNS 工作台和机器筛选示意" src="docs/images/workbench.svg" width="100%">
 

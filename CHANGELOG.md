@@ -2,6 +2,11 @@
 
 This file records public releases. Private development history before the first public release is intentionally not included.
 
+## [1.4.6] - 2026-12-13
+
+- Machines & nodes: the machine list is now up to four columns on wide screens and falls back to three, two and one column by itself as the width shrinks (each card keeps at least 260px), instead of the fixed three / two / one steps.
+- Tests: `tests/admin.test.js` is aligned with the current install-check and attention flows (10 tests that had been failing since the previous releases).
+
 ## [1.4.5] - 2026-12-13
 
 - Machines & nodes: the machine list is more compact (tighter cards, gaps, buttons and node rows; empty status lines no longer take space; the always-visible permission hint is now only a tooltip). It stays a three-column grid on wide screens and falls back to two / one column on narrow ones.
