@@ -158,7 +158,7 @@ function installContext() {
   const context = vm.createContext({ URL, Set, state: { jobs: [] }, latestServerSnapshot: null });
   vm.runInContext(between("  const protocolCatalog =", "  function selectedProtocolIds("), context);
   vm.runInContext(between("  function formatEndpointHost(", "  function currentInstallNetwork("), context);
-  vm.runInContext(between("  function machineHasUnconfirmedDispatch(", "  function runtimeStateLabel("), context);
+  vm.runInContext(between("  function dispatchReviewCurrent(", "  function runtimeStateLabel("), context);
   return context;
 }
 const machineFixture = (uuid = "a") => ({ uuid, name: uuid, online: true, ipv4: "8.8.8.8", ipv6: "2606:4700:4700::1111", policy: { deployAllowed: true, addressMode: "auto" } });
@@ -231,27 +231,32 @@ test("preflight blocks new installs while a remote task needs reconciliation", (
   const api = installContext(); const state = planFixture();
   state.jobs.push({ machineUuid: "a", action: "install", state: "needs_reconcile" });
   const errors = api.installPreflight(state, ["a"], [{ id: "vless", listenPort: 443 }], networkFixture());
-  assert.match(errors.join(), /上一条远程任务仍待核查/);
+  assert.match(errors.join(), /旧任务仍无法确认/);
   state.jobs[0].state = "timed_out";
-  assert.match(api.installPreflight(state, ["a"], [{ id: "vless", listenPort: 443 }], networkFixture()).join(), /上一条远程任务仍待核查/);
+  assert.match(api.installPreflight(state, ["a"], [{ id: "vless", listenPort: 443 }], networkFixture()).join(), /旧任务仍无法确认/);
 });
 
-test("install review skips offline targets while checking online targets", () => {
+test("install review only passes when every selected machine has a fresh automatic check", () => {
   let checked = null; const statuses = [];
+  let selected = ["online"];
   const context = vm.createContext({
     state: { machines: [{ uuid: "online", online: true }, { uuid: "offline", online: false }] }, latestServerSnapshot: null,
-    selectedMachineIds: () => ["online", "offline"], currentProtocolFields: () => [], currentInstallNetwork: () => ({}),
-    machineInstallAllowed: (machine) => machine.online === true,
-    machineHasUnconfirmedDispatch: () => false,
+    installMachineChecks: new Map([["offline", { phase: "error", message: "机器离线或状态未知。" }]]),
+    selectedMachineIds: () => selected, currentProtocolFields: () => [], currentInstallNetwork: () => ({}),
+    installCheckReady: (uuid) => uuid === "online",
     installPreflight: (_snapshot, ids) => { checked = Array.from(ids); return []; },
     setStatus: (_id, message) => statuses.push(message),
   });
   vm.runInContext(between("  function showInstallPreflight(", "  function updateConnectionPreview("), context);
   assert.equal(context.showInstallPreflight(), true);
   assert.deepEqual(checked, ["online"]);
-  context.state.machines[0].online = false;
+  selected = ["online", "offline"]; checked = null;
   assert.equal(context.showInstallPreflight(), false);
-  assert.match(statuses.at(-1), /都不能安装/);
+  assert.equal(checked, null, "the batch preflight does not run while a selected machine is not ready");
+  assert.match(statuses.at(-1), /离线或状态未知/);
+  context.installMachineChecks.clear();
+  assert.equal(context.showInstallPreflight(), false);
+  assert.match(statuses.at(-1), /正在核查或核查已过期/);
 });
 
 test("inline results advance only with actual backend job states even without a deployment batch", () => {
@@ -544,7 +549,9 @@ test("subscription tab keeps the profile list and opens a separate editor", () =
 test("reconcile job details offer a check action and info dialogs hide cancel", async () => {
   const asked = [];
   const actions = [];
+  const acked = [];
   const context = vm.createContext({
+    latestServerSnapshot: null,
     state: {
       instances: [{ id: "node", machineUuid: "machine" }],
       machines: [{ uuid: "machine", name: "probe" }],
@@ -553,6 +560,7 @@ test("reconcile job details offer a check action and info dialogs hide cancel", 
     document: { querySelector() { return { querySelector() { return { open: false }; }, scrollIntoView() {}, classList: { add() {}, remove() {} } }; } },
     CSS: { escape: (value) => value },
     instanceAction: async (instance, action) => { actions.push([instance.id, action]); },
+    acknowledgeAttention: async (body) => { acked.push(body); },
     askOperation: async (spec) => { asked.push(spec); return {}; },
     setStatus() {},
     jobNextStep: () => "next",
@@ -560,15 +568,25 @@ test("reconcile job details offer a check action and info dialogs hide cancel", 
     $: () => ({ value: "", checked: false, classList: { contains: () => true } }),
     setTimeout,
   });
+  vm.runInContext(between("  function dispatchReviewCurrent(", "  function machineUnconfirmedDispatches("), context);
   vm.runInContext(source.slice(source.indexOf("  function focusMachine(uuid){"), source.indexOf("  function renderJobs(){")), context);
 
+  // An unacknowledged reconcile job is first confirmed by the operator...
   await context.showJobDetail({ id: "job", instanceId: "node", machineUuid: "machine", state: "needs_reconcile", action: "machine.import" });
+  assert.equal(asked[0].confirmLabel, "已核对，确认处理");
+  assert.equal(JSON.stringify(acked), JSON.stringify([{ kind: "job", jobId: "job", expectedState: "needs_reconcile" }]));
+  assert.deepEqual(actions, []);
+
+  // ...and once acknowledged it offers the status check / jump to the machine.
+  asked.length = 0; acked.length = 0;
+  await context.showJobDetail({ id: "job", instanceId: "node", machineUuid: "machine", state: "needs_reconcile", action: "machine.import", attentionAcknowledgedAt: "now", attentionAcknowledgedState: "needs_reconcile" });
   assert.equal(asked[0].confirmLabel, "核查该机器");
   assert.equal(asked[0].hideCancel, undefined);
   assert.deepEqual(actions, [["node", "status"]]);
+  assert.deepEqual(acked, []);
 
   asked.length = 0; actions.length = 0;
-  await context.showJobDetail({ id: "job2", machineUuid: "machine", state: "timed_out", action: "machine.import" });
+  await context.showJobDetail({ id: "job2", machineUuid: "machine", state: "timed_out", action: "machine.import", attentionAcknowledgedAt: "now", attentionAcknowledgedState: "timed_out" });
   assert.equal(asked[0].confirmLabel, "转到该机器");
   assert.deepEqual(actions, []);
 
@@ -607,10 +625,13 @@ test("install wizard defaults to authorized online machines and explains an empt
       { uuid: "offline", name: "offline", online: false, policy: { deployAllowed: true } },
       { uuid: "denied", name: "denied", online: true, policy: { deployAllowed: false } },
     ] },
-    $: (id) => id === "installMachines" ? host : id === "onlyAllowedMachines" ? checkbox : search,
-    el: (tag, text, cls) => ({ tag, text, cls, children: [], prepend(...nodes) { this.children.unshift(...nodes); }, append(...nodes) { this.children.push(...nodes); } }),
+    $: (id) => id === "installMachines" ? host : id === "onlyAllowedMachines" ? checkbox : id === "installCheckIssues" ? { replaceChildren() {}, append() {}, hidden: true } : search,
+    installMachineChecks: new Map(), installPlanRunning: false, selectedMachineIds: () => [], installCheckReady: () => false, updateInstallSelectionSummary() {},
+    machineInstallSelectable: (machine) => machine.online === true && !!(machine.policy && machine.policy.deployAllowed === true),
+    el: (tag, text, cls) => ({ tag, text, cls, children: [], dataset: {}, classList: { add() {} }, setAttribute() {}, prepend(...nodes) { this.children.unshift(...nodes); }, append(...nodes) { this.children.push(...nodes); } }),
     document: { createElement(tag) { return { tag, type: "", value: "", checked: false, disabled: false, dataset: {}, addEventListener() {} }; } },
     installMachineSelection: new Set(),
+    latestServerSnapshot: null,
     draftScopes: new Map(),
     machineHasUnconfirmedDispatch: () => false,
     machineRegionLabel: (value) => value || "",
@@ -628,7 +649,7 @@ test("install wizard defaults to authorized online machines and explains an empt
   context.state.machines.forEach((machine) => { machine.online = false; });
   context.renderInstallMachineOptions();
   assert.equal(rows.length, 1);
-  assert.match(rows[0].text, /没有可安装机器/);
+  assert.match(rows[0].text, /没有已授权安装的在线机器/);
   checkbox.checked = false;
   search.value = "no-match";
   context.state.machines[0].online = true;
@@ -641,6 +662,7 @@ test("install wizard defaults to authorized online machines and explains an empt
 
 test("attention todos skip resolved import jobs and duplicate reconcile rows", () => {
   const context = vm.createContext({});
+  vm.runInContext(between("  function dispatchReviewCurrent(", "  function machineUnconfirmedDispatches("), context);
   vm.runInContext(between("  function attentionJobs(", "  function renderOverview("), context);
   const selected = context.attentionJobs({
     instances: [{ id: "imported", machineUuid: "m", legacyTag: "tag-a" }],
@@ -659,6 +681,7 @@ test("attention todos skip resolved import jobs and duplicate reconcile rows", (
 
 test("acknowledging a task or health incident hides only that occurrence", () => {
   const context = vm.createContext({});
+  vm.runInContext(between("  function dispatchReviewCurrent(", "  function machineUnconfirmedDispatches("), context);
   vm.runInContext(between("  function attentionJobs(", "  function renderOverview("), context);
   const snapshot = { instances: [], jobs: [
     { id: "old", action: "install", state: "failed", machineUuid: "m", createdAt: "2026-11-10T00:00:00Z" },
