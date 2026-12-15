@@ -2,6 +2,11 @@
 
 This file records public releases. Private development history before the first public release is intentionally not included.
 
+## [1.4.8] - 2026-12-15
+
+- Removed the page-only theme switch (跟随 / 亮色 / 暗色) from the top bar. The page always follows the Komari theme, reacts when Komari switches, and ignores any preview saved by an older version.
+- The empty top bar is hidden on narrow screens.
+
 ## [1.4.7] - 2026-12-15
 
 - Fix: the plugin page was squeezed to a 300px column and pushed to the right edge, with a large blank area beside Komari's sidebar, when the browser window was 768px to 1023px wide (a phone in desktop-site mode is about 980px). Komari 1.6.2 switches its sidebar to the desktop style from 768px but only gets its two-column admin layout from 1024px, so the iframe's 300px intrinsic width sized the content column. While the page is open it now keeps Komari's two-column layout in that range, and removes the rule when the page unloads.

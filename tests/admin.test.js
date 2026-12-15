@@ -859,3 +859,36 @@ test("machine list has one compact card grid: no layout switch, no single-column
   const readme = fs.readFileSync(path.join(__dirname, "../README.md"), "utf8") + fs.readFileSync(path.join(__dirname, "../docs/user-guide.md"), "utf8");
   assert.equal(/单列卡片|紧凑列表|三列卡片/.test(readme), false, "docs no longer mention the removed layouts");
 });
+
+function earlyThemeScript(page) {
+  const at = page.indexOf("function hostTheme()");
+  assert.ok(at > 0, "early theme script");
+  const open = page.indexOf(">", page.lastIndexOf("<script", at)) + 1;
+  return page.slice(open, page.indexOf("</script>", at));
+}
+function runEarlyTheme(page, { parentClass = "", session = {} } = {}) {
+  const root = { dataset: {}, style: {} };
+  const parentRoot = { cls: parentClass, getAttribute: () => "", classList: { contains: (name) => parentRoot.cls === name } };
+  const observers = [];
+  const mediaListeners = [];
+  const win = {
+    sessionStorage: { getItem: (name) => (name in session ? session[name] : null) },
+    localStorage: { getItem: () => null },
+    matchMedia: () => ({ matches: false, addEventListener: (_type, fn) => mediaListeners.push(fn) }),
+    location: { search: "" },
+    parent: { document: { documentElement: parentRoot }, getComputedStyle: () => ({ colorScheme: "" }) },
+  };
+  win.self = win; win.top = win.parent;
+  class FakeObserver { constructor(cb) { this.cb = cb; observers.push(this); } observe(target, spec) { this.target = target; this.spec = spec; } }
+  vm.runInNewContext(earlyThemeScript(page), { window: win, document: { documentElement: root }, URLSearchParams, MutationObserver: FakeObserver });
+  return { root, parentRoot, observers, mediaListeners };
+}
+
+test("the page has no independent theme switch and follows Komari only", () => {
+  assert.doesNotMatch(source, /themeSwitch|themeState|data-theme-choice|theme-state|preview-appearance/);
+  assert.doesNotMatch(source, /class="seg"|\.seg\b/);
+  assert.doesNotMatch(source, /previewAppearance|updateThemeControls|initThemeControls/);
+  const stale = { "kns-v3-preview-appearance": "dark" };
+  assert.equal(runEarlyTheme(source, { parentClass: "light", session: stale }).root.dataset.knsTheme, "light", "a preview left by an older version is ignored");
+  assert.equal(runEarlyTheme(source, { parentClass: "dark", session: { "kns-v3-preview-appearance": "light" } }).root.dataset.knsTheme, "dark");
+});

@@ -71,11 +71,6 @@
     .topbar { position:sticky; top:0; z-index:15; height:64px; padding:0 34px; display:flex; align-items:center; justify-content:space-between; gap:14px; border-bottom:1px solid var(--line); background:color-mix(in srgb,var(--surface) 88%,transparent); backdrop-filter:blur(14px); }
     .crumb { display:flex; align-items:center; gap:8px; min-width:0; font-size:12px; color:var(--muted); }
     .crumb strong { color:var(--ink-2); font-weight:750; }
-    .top-actions { display:flex; align-items:center; gap:10px; flex-wrap:wrap; justify-content:flex-end; }
-    .seg { display:inline-flex; gap:3px; padding:3px; border-radius:10px; background:var(--alt); }
-    .seg button { border:0; border-radius:7px; padding:6px 10px; background:transparent; color:var(--muted); font:inherit; font-size:11px; font-weight:750; min-height:28px; cursor:pointer; }
-    .seg button[aria-pressed="true"] { background:var(--surface); color:var(--ink); box-shadow:0 1px 4px rgba(15,25,45,.08); }
-    .theme-state { font-size:11px; color:var(--muted); white-space:nowrap; }
 
     /* ===== page head ===== */
     .page-head { display:flex; align-items:flex-end; justify-content:space-between; gap:18px; flex-wrap:wrap; margin-bottom:18px; }
@@ -108,8 +103,6 @@
     fieldset { border:0; padding:0; margin:0; }
     .tab:hover { background:var(--alt); color:var(--ink); }
     .tab.active:hover { background:var(--blue-soft); color:var(--blue); }
-    .seg button:hover { background:var(--alt); color:var(--ink); }
-    .seg button[aria-pressed="true"]:hover { background:var(--surface); color:var(--ink); }
 
     /* ===== surfaces ===== */
     section.panel { display:none; }
@@ -353,10 +346,7 @@
     }
     @media (max-width:560px) {
       .content { padding:18px 12px 56px; }
-      .topbar { height:48px; padding:0 10px; }
-      .crumb { display:none; }
-      .theme-state { display:none; }
-      .seg button { padding:5px 8px; }
+      .topbar { display:none; }
       .grid,.deploy-protocols,.protocol-fields { grid-template-columns:1fr; }
       .card { padding:14px; border-radius:13px; }
       .machine-card { padding:9px 10px; border-radius:11px; }
@@ -392,7 +382,6 @@
   </style>
   <script>
     (function () {
-      function readSession(key) { try { return window.sessionStorage.getItem(key); } catch (_) { return null; } }
       function readLocal(key) { try { return window.localStorage.getItem(key); } catch (_) { return null; } }
       function systemTheme() {
         try { return window.matchMedia && window.matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light"; } catch (_) { return "light"; }
@@ -414,8 +403,7 @@
         if (stored === "dark" || stored === "light") return stored;
         return systemTheme();
       }
-      const preview = readSession("kns-v3-preview-appearance");
-      const theme = preview === "dark" || preview === "light" ? preview : hostTheme();
+      const theme = hostTheme();
       document.documentElement.dataset.knsTheme = theme;
       document.documentElement.style.colorScheme = theme;
       let embed = true;
@@ -463,14 +451,6 @@
 <main class="main">
   <header class="topbar">
     <div class="crumb"><strong>KNS</strong><span>/</span><span id="crumbCurrent">工作台</span></div>
-    <div class="top-actions">
-      <span class="theme-state" id="themeState">跟随 Komari</span>
-      <div class="seg" id="themeSwitch" role="group" aria-label="页面外观">
-        <button type="button" data-theme-choice="auto" aria-pressed="true">跟随</button>
-        <button type="button" data-theme-choice="light" aria-pressed="false">亮色</button>
-        <button type="button" data-theme-choice="dark" aria-pressed="false">暗色</button>
-      </div>
-    </div>
   </header>
   <div class="content">
     <header class="page-head">
@@ -643,29 +623,12 @@
     try { if (win.matchMedia && win.matchMedia("(prefers-color-scheme: dark)").matches) return "dark"; } catch (_) {}
     return "light";
   }
-  function previewAppearance(win) {
-    try { const value = (win || window).sessionStorage.getItem("kns-v3-preview-appearance"); return value === "light" || value === "dark" ? value : ""; } catch (_) { return ""; }
-  }
   function storedAppearance(win) {
     try { const value = (win || window).localStorage.getItem("appearance"); return value === "light" || value === "dark" ? value : ""; } catch (_) { return ""; }
   }
   function resolvedTheme(win) {
     win = win || window;
-    return previewAppearance(win) || hostTheme(win);
-  }
-  function updateThemeControls(win) {
-    win = win || window;
-    try {
-      const preview = previewAppearance(win);
-      const current = win.document.documentElement.dataset.knsTheme;
-      for (const button of win.document.querySelectorAll("[data-theme-choice]")) {
-        const choice = button.dataset.themeChoice;
-        const active = choice === "auto" ? !preview : choice === preview;
-        button.setAttribute("aria-pressed", active ? "true" : "false");
-      }
-      const label = win.document.getElementById("themeState");
-      if (label) label.textContent = preview ? "仅本页预览：" + (preview === "dark" ? "暗色" : "亮色") : "跟随 Komari（" + (current === "dark" ? "暗色" : "亮色") + "）";
-    } catch (_) {}
+    return hostTheme(win);
   }
   function applyHostTheme(win) {
     win = win || window;
@@ -673,7 +636,6 @@
     const root = win.document.documentElement;
     root.dataset.knsTheme = theme;
     root.style.colorScheme = theme;
-    updateThemeControls(win);
     return theme;
   }
   function watchHostTheme(win) {
@@ -694,20 +656,7 @@
     } catch (_) {}
   }
   watchHostTheme();
-  function initThemeControls() {
-    try {
-      const group = $("themeSwitch");
-      if (group) group.addEventListener("click", (event) => {
-        const button = event.target.closest("[data-theme-choice]");
-        if (!button) return;
-        const choice = button.dataset.themeChoice;
-        try {
-          if (choice === "auto") sessionStorage.removeItem("kns-v3-preview-appearance");
-          else sessionStorage.setItem("kns-v3-preview-appearance", choice);
-        } catch (_) {}
-        applyHostTheme();
-      });
-    } catch (_) {}
+  function initHostThemeWatch() {
     try {
       const parentWin = window.parent && window.parent !== window ? window.parent : null;
       const root = parentWin && parentWin.document && parentWin.document.documentElement;
@@ -718,12 +667,11 @@
     } catch (_) {}
     try {
       window.addEventListener("storage", (event) => {
-        if (event.key === "appearance" && !previewAppearance()) applyHostTheme();
+        if (event.key === "appearance") applyHostTheme();
       });
     } catch (_) {}
-    updateThemeControls();
   }
-  initThemeControls();
+  initHostThemeWatch();
   let state = null;
   let lastSuccessfulRefreshAt = null;
   let latestServerSnapshot = null;
