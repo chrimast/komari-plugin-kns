@@ -13,7 +13,7 @@ function response() {
 
 const ENC = "mlkem768x25519plus.native.0rtt.AbCdEfGhIjKlMnOpQrStUvWxYz0123456789_-abc";
 
-test("vless-xhttp installs through the Xray runtime and is published", async () => {
+test("vless-xhttp installs through MiChongs sing-box and is published", async () => {
   const storage = fs.mkdtempSync(path.join(os.tmpdir(), "kns-xhttp-"));
   const originalLoad = Module._load;
   const routes = new Map();
@@ -76,7 +76,7 @@ test("vless-xhttp installs through the Xray runtime and is published", async () 
     const install = await post({ ...base, options: { security: "reality", xhttpMode: "stream-one", xhttpPath: "/kx", paddingBytes: "50-500", encryption: "native", encryptionAuth: "x25519" }, name: "xhttp node", endpointHost: "node.example.com", confirm: true, idempotencyKey: "xhttp-install-1" });
     assert.equal(install.statusCode, 202, install.body);
     const request = JSON.parse(Buffer.from(execParams.command.match(/printf %s '([A-Za-z0-9+/=]+)' \| base64 -d/)[1], "base64").toString("utf8"));
-    assert.deepEqual(request.runtime, { engine: "xray", id: "onebox-xray" });
+    assert.deepEqual(request.runtime, { engine: "sing-box", id: "onebox-main" });
     assert.equal(request.instance.protocol, "vless-xhttp");
     assert.equal(request.instance.transport, "tcp");
     assert.deepEqual(request.instance.options, { security: "reality", xhttpMode: "stream-one", xhttpPath: "/kx", paddingBytes: "50-500", encryption: "native", encryptionAuth: "x25519", sni: "" });
@@ -84,7 +84,7 @@ test("vless-xhttp installs through the Xray runtime and is published", async () 
     assert.doesNotMatch(execParams.command, /sha256sum -c/);
 
     const callbackBody = (override = {}) => ({
-      schema: 1, jobId: request.jobId, machineUuid, status: "succeeded", runtime: { id: "onebox-xray", engine: "xray" },
+      schema: 1, jobId: request.jobId, machineUuid, status: "succeeded", runtime: { id: "onebox-main", engine: "sing-box" },
       instances: [{
         id: request.instance.id, protocol: "vless-xhttp", listen: { port: 443, transport: "tcp" },
         tls: { security: "reality", sni: "www.example.com", publicKey: "public-key-value", shortId: "01ab" },
@@ -99,7 +99,7 @@ test("vless-xhttp installs through the Xray runtime and is published", async () 
 
     // Wrong engine, malformed transport and malformed encryption are all rejected.
     const sendReport = async (body, tokenValue = request.report.oneTimeToken) => { const res = response(); await routes.get("POST /api/kns/report")({ headers: { authorization: "Bearer " + tokenValue, "content-type": "application/json" }, body: JSON.stringify(body) }, res); return res; };
-    const wrongEngine = callbackBody(); wrongEngine.runtime = { id: "onebox-main", engine: "sing-box" };
+    const wrongEngine = callbackBody(); wrongEngine.runtime = { id: "onebox-xray", engine: "xray" };
     assert.equal((await sendReport(wrongEngine)).statusCode, 400);
     assert.equal((await sendReport(callbackBody({ transport: { type: "ws", path: "/kx", mode: "auto" } }))).statusCode, 400);
     assert.equal((await sendReport(callbackBody({ encryption: "mlkem768x25519plus.bogus" }))).statusCode, 400);
@@ -108,7 +108,7 @@ test("vless-xhttp installs through the Xray runtime and is published", async () 
 
     const ok = await sendReport(callbackBody());
     assert.equal(ok.statusCode, 204, ok.body);
-    const status = { schema: 1, runtime: { engine: "xray", id: "onebox-xray" }, instance: { id: request.instance.id, machineUuid, protocol: "vless-xhttp", installed: true, enabled: true } };
+    const status = { schema: 1, runtime: { engine: "sing-box", id: "onebox-main" }, instance: { id: request.instance.id, machineUuid, protocol: "vless-xhttp", installed: true, enabled: true } };
     taskResult = { exit_code: 0, stdout: "KNS_STATUS=" + JSON.stringify(status) };
     await crons.find((item) => item.expression === "@every 15s").handler();
     await new Promise((resolve) => setTimeout(resolve, 10));
@@ -119,13 +119,13 @@ test("vless-xhttp installs through the Xray runtime and is published", async () 
     assert.equal(after.jobs[0].state, "succeeded", after.jobs[0].message);
     const instance = after.instances[0];
     assert.equal(instance.protocol, "vless-xhttp");
-    assert.equal(instance.runtimeId, "onebox-xray");
-    assert.equal(instance.runtimeEngine, "xray");
+    assert.equal(instance.runtimeId, "onebox-main");
+    assert.equal(instance.runtimeEngine, "sing-box");
     assert.deepEqual(instance.transport, { type: "xhttp", path: "/kx", mode: "stream-one", xPaddingBytes: "50-500" });
     assert.equal("credential" in instance, false, "credentials are never returned to the admin UI");
     assert.ok(!afterRes.body.includes(ENC), "encryption string must not leak through admin state");
-    const runtime = after.runtimes.find((item) => item.id === "onebox-xray");
-    assert.equal(runtime.engine, "xray");
+    const runtime = after.runtimes.find((item) => item.id === "onebox-main");
+    assert.equal(runtime.engine, "sing-box");
     assert.equal(runtime.references, 1);
     // KNS stores callback credentials in state.json (mode 0600) for every protocol; verify xhttp matches the UUID's handling.
     const persisted = fs.readFileSync(path.join(storage, "kns", "state.json"), "utf8");
@@ -138,7 +138,7 @@ test("vless-xhttp installs through the Xray runtime and is published", async () 
     assert.ok(profile && tokenValue);
 
     // A status check with the wrong engine must not be accepted for this instance.
-    const mismatch = { schema: 1, runtime: { engine: "sing-box", id: "onebox-main" }, instance: { id: request.instance.id, machineUuid, protocol: "vless-xhttp", installed: true, enabled: true } };
+    const mismatch = { schema: 1, runtime: { engine: "xray", id: "onebox-xray" }, instance: { id: request.instance.id, machineUuid, protocol: "vless-xhttp", installed: true, enabled: true } };
     taskResult = { exit_code: 0, stdout: "KNS_STATUS=" + JSON.stringify(mismatch) };
     const check = await post({ action: "instance.status", machineUuid, instanceId: request.instance.id, idempotencyKey: "status-mismatch-1" });
     assert.ok([200, 202].includes(check.statusCode), check.body);
@@ -147,7 +147,7 @@ test("vless-xhttp installs through the Xray runtime and is published", async () 
     const afterMismatchRes = response();
     await routes.get("GET /api/kns/admin/state")({ ...admin, query: {} }, afterMismatchRes);
     const mismatchJob = JSON.parse(afterMismatchRes.body).jobs.find((job) => job.action === "instance.status");
-    assert.ok(mismatchJob, "status job exists");
+    assert.equal(mismatchJob.state, "needs_reconcile");
   } finally {
     if (plugin) plugin.unload();
     Module._load = originalLoad;

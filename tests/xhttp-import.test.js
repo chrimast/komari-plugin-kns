@@ -72,6 +72,7 @@ test("an existing Xray VLESS XHTTP Reality node can be scanned, imported and cla
     const scanned = (await state()).machines[0].discoveredNodes;
     const byTag = Object.fromEntries(scanned.map((node) => [node.tag, node]));
     assert.equal(byTag["legacy-xhttp"].importable, true);
+    assert.equal(byTag["legacy-xhttp"].runtimeId, "onebox-xray");
     assert.equal(byTag.multi.importable, false);
     assert.equal(byTag.multi.reason, "multiple_users");
     assert.equal(byTag.claimed.importable, false, "a node that is already managed is never importable");
@@ -127,6 +128,7 @@ test("an existing Xray VLESS XHTTP Reality node can be scanned, imported and cla
     assert.equal(instance.oneboxTag, tag);
     assert.deepEqual(instance.transport, { type: "xhttp", path: "/legacy", mode: "stream-one", xPaddingBytes: "50-500" });
     // The recovered options let a later reconfigure start from the node's real settings.
+    assert.equal(instance.options.flow, "xtls-rprx-vision");
     assert.equal(instance.options.xhttpMode, "stream-one");
     assert.equal(instance.options.xhttpPath, "/legacy");
     assert.equal(instance.options.paddingBytes, "50-500");
@@ -135,6 +137,9 @@ test("an existing Xray VLESS XHTTP Reality node can be scanned, imported and cla
     const serialized = JSON.stringify(after);
     assert.ok(!serialized.includes(UUID) && !serialized.includes(ENC), "credentials are not exposed to the admin UI");
     assert.equal(after.runtimes.find((item) => item.id === "onebox-xray").references, 1);
+    const reconfigure = await post({ action: "reconfigure", machineUuid, instanceId: instance.id, protocol: instance.protocol, listenPort: 8443, options: instance.options, confirm: true, idempotencyKey: "legacy-reconfigure" });
+    assert.equal(reconfigure.statusCode, 202, reconfigure.body);
+    assert.deepEqual(JSON.parse(Buffer.from(execParams.command.match(/printf %s '([A-Za-z0-9+/=]+)'/)[1], "base64")).runtime, request.runtime);
   } finally {
     if (plugin) plugin.unload();
     Module._load = originalLoad;

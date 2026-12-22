@@ -68,7 +68,7 @@ test("the default template validates engine, protocol and per-protocol options",
     const bad = [
       [{ protocol: "trojan", listenPort: 443 }, "invalid_default_protocol"],
       [{ protocol: "vless", engine: "xray", listenPort: 443 }, "invalid_default_engine"],
-      [{ protocol: "vless-xhttp", engine: "sing-box", listenPort: 443 }, "invalid_default_engine"],
+      [{ protocol: "vless-xhttp", engine: "xray", listenPort: 443 }, "invalid_default_engine"],
       [{ protocol: "vless", listenPort: 443, options: { xhttpMode: "auto" } }, "invalid_default_options"],
       [{ protocol: "vless", listenPort: 443, options: "x" }, "invalid_default_options"],
       [{ protocol: "vless-xhttp", listenPort: 443, options: { xhttpMode: "bogus" } }, "invalid_xhttp_mode"],
@@ -85,10 +85,10 @@ test("the default template validates engine, protocol and per-protocol options",
     }
     assert.equal((await state()).settings.setupComplete, false, "rejected templates must not finish setup");
 
-    const ok = await post({ ...setup, defaultNode: { engine: "xray", protocol: "vless-xhttp", listenPort: 8443, listenAddress: "0.0.0.0", options: { flow: "xtls-rprx-vision", xhttpMode: "stream-one", xhttpPath: "/t", paddingBytes: "50-500", encryption: "xorpub", encryptionAuth: "mlkem768" } } });
+    const ok = await post({ ...setup, defaultNode: { engine: "sing-box", protocol: "vless-xhttp", listenPort: 8443, listenAddress: "0.0.0.0", options: { flow: "xtls-rprx-vision", xhttpMode: "stream-one", xhttpPath: "/t", paddingBytes: "50-500", encryption: "xorpub", encryptionAuth: "mlkem768" } } });
     assert.equal(ok.statusCode, 200, ok.body);
     const saved = (await state()).settings.defaultNode;
-    assert.equal(saved.engine, "xray");
+    assert.equal(saved.engine, "sing-box");
     assert.equal(saved.protocol, "vless-xhttp");
     assert.deepEqual(saved.options, { flow: "xtls-rprx-vision", xhttpMode: "stream-one", xhttpPath: "/t", paddingBytes: "50-500", encryption: "xorpub", encryptionAuth: "mlkem768" });
   });
@@ -133,7 +133,7 @@ test("a legacy template without engine or options still means VLESS + Reality on
 });
 
 for (const scenario of [
-  { name: "VLESS XHTTP Reality on Xray", node: { engine: "xray", protocol: "vless-xhttp", listenPort: 8443, options: { xhttpMode: "stream-one", xhttpPath: "/a", paddingBytes: "10-20", encryption: "native", encryptionAuth: "x25519" } }, runtime: { engine: "xray", id: "onebox-xray" }, options: { security: "reality", xhttpMode: "stream-one", xhttpPath: "/a", paddingBytes: "10-20", encryption: "native", encryptionAuth: "x25519", sni: "" }, transport: "tcp" },
+  { name: "VLESS XHTTP Reality on MiChongs sing-box", node: { engine: "sing-box", protocol: "vless-xhttp", listenPort: 8443, options: { xhttpMode: "stream-one", xhttpPath: "/a", paddingBytes: "10-20", encryption: "native", encryptionAuth: "x25519" } }, runtime: { engine: "sing-box", id: "onebox-main" }, options: { security: "reality", xhttpMode: "stream-one", xhttpPath: "/a", paddingBytes: "10-20", encryption: "native", encryptionAuth: "x25519", sni: "" }, transport: "tcp" },
   { name: "VLESS Reality without vision", node: { protocol: "vless", listenPort: 443, options: { flow: "" } }, runtime: { engine: "sing-box", id: "onebox-main" }, options: { security: "reality", flow: "", sni: "" }, transport: "tcp" },
   { name: "Hysteria2 on sing-box", node: { protocol: "hysteria2", listenPort: 8444, options: { sni: "www.example.com" } }, runtime: { engine: "sing-box", id: "onebox-main" }, options: { sni: "www.example.com" }, transport: "udp" },
   { name: "AnyTLS on sing-box", node: { protocol: "anytls", listenPort: 8445, options: { sni: "www.example.com" } }, runtime: { engine: "sing-box", id: "onebox-main" }, options: { sni: "www.example.com" }, transport: "tcp" },

@@ -418,10 +418,18 @@ test("vless-xhttp renders XHTTP URI, Mihomo and skips clients that cannot repres
   assert.match(mihomo, /"x-padding-bytes": "100-1000"/);
   assert.match(mihomo, /encryption: "mlkem768x25519plus\.native\.0rtt\./);
   assert.match(mihomo, /"support-x25519mlkem768": true/);
-  const single = JSON.parse(build("singbox-full").body);
-  assert.deepEqual(single.outbounds.filter((item) => item.type === "vless").map((item) => item.tag), ["plain vless"]);
-  assert.equal(build("singbox-full").successCount, 1);
-  assert.equal(build("singbox-full").skippedCount, 1);
+  for (const format of ["singbox-full", "singbox-outbounds"]) {
+    const result = build(format);
+    assert.equal(result.successCount, 2);
+    assert.equal(result.skippedCount, 0);
+    const nodes = JSON.parse(result.body).outbounds.filter((item) => item.type === "vless");
+    assert.deepEqual(nodes.map((item) => item.tag), ["plain vless", "xhttp node"]);
+    assert.deepEqual(nodes[1].transport, { type: "xhttp", path: "/p a", mode: "stream-one", x_padding_bytes: "100-1000" });
+    assert.equal(nodes[1].encryption, enc);
+    assert.equal(nodes[1].flow, "xtls-rprx-vision");
+    assert.equal(nodes[1].tls.reality.public_key, "pub+key");
+    assert.equal(nodes[0].transport, undefined);
+  }
   for (const format of ["loon", "stash"]) assert.doesNotMatch(build(format).body, /xhttp/i, format);
   assert.equal(build("shadowrocket").skippedCount, 1);
   assert.doesNotMatch(Buffer.from(build("shadowrocket").body, "base64").toString("utf8"), /type=xhttp/);
@@ -446,4 +454,8 @@ test("vless-xhttp without encryption keeps encryption=none and omits extra when 
   assert.equal(params.has("extra"), false);
   const mihomo = buildSubscription(state, { instanceIds: null, excludeUnhealthy: true }, "mihomo-full", (box) => secrets.decryptSecret(box, key)).body;
   assert.doesNotMatch(mihomo, /\n  encryption:/);
+  const config = buildSubscription(state, {}, "singbox-full", (box) => secrets.decryptSecret(box, key));
+  const first = JSON.parse(config.body).outbounds[0];
+  assert.deepEqual(first.transport, { type: "xhttp", path: "/x", mode: "auto" });
+  assert.equal(first.encryption, undefined);
 });

@@ -139,7 +139,7 @@ test("AnyTLS accepts security=reality without an SNI, and rejects what Reality c
     const request = decodeRequest(ctx.execParams.command);
     assert.equal(request.instance.protocol, "anytls");
     assert.equal(request.instance.options.security, "reality");
-    assert.equal("sni" in request.instance.options && request.instance.options.sni !== "", false, "no SNI is sent, OneBox picks one");
+    assert.equal("sni" in request.instance.options && request.instance.options.sni !== "", false, "AnyTLS Reality keeps SNI optional");
   });
 });
 

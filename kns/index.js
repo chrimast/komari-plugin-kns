@@ -33,7 +33,7 @@ const ONEBOX_ENGINES = new Set(["sing-box", "xray"]);
 const XHTTP_MODES = ["auto", "packet-up", "stream-up", "stream-one"];
 const XHTTP_OPTION_KEYS = ["xhttpPath", "xhttpMode", "paddingBytes", "encryption", "encryptionAuth"];
 const ANYTLS_OPTION_KEYS = ["paddingScheme", "idleSessionCheckInterval", "idleSessionTimeout", "minIdleSession"];
-function runtimeIdForProtocol(protocol) { return protocol === "vless-xhttp" ? "onebox-xray" : "onebox-main"; }
+
 function runtimeEngineFor(runtimeId) { return RUNTIME_ENGINES[runtimeId || "onebox-main"] || "sing-box"; }
 function isOneboxRuntimeId(runtimeId) { return Object.prototype.hasOwnProperty.call(RUNTIME_ENGINES, runtimeId || "onebox-main"); }
 const FORMATS = new Set(["v2rayn", "v2rayng", "singbox-full", "mihomo-full", "mihomo-provider", "uri", "shadowrocket", "stash", "loon", "surge"]);
@@ -810,8 +810,6 @@ function pickRandomHighPort(state, machineUuid, transport, instanceId, listenAdd
   return 0;
 }
 
-function defaultNodeEngine(protocol) { return runtimeEngineFor(runtimeIdForProtocol(protocol)); }
-
 // Options a new probe is installed with. The same validator as a manual install decides what is acceptable.
 function defaultNodeInstallOptions(template) {
   const options = Object.assign({}, template.options || {});
@@ -824,7 +822,7 @@ function normalizeDefaultNode(body, current) {
   const existing = current || { protocol: "vless", listenPort: 0, listenAddress: "::", sniMode: "preferred", version: 1 };
   const protocol = String(source.protocol || existing.protocol || "vless").toLowerCase();
   if (!DEFAULT_NODE_PROTOCOLS.includes(protocol)) fail("invalid_default_protocol", "自动部署默认协议只支持 VLESS + Reality、VLESS XHTTP Reality、Hysteria2 或 AnyTLS。", 400);
-  if (source.engine != null && String(source.engine) !== defaultNodeEngine(protocol)) fail("invalid_default_engine", "所选内核与协议不匹配：VLESS XHTTP Reality 使用 Xray，其余协议使用 sing-box。", 400);
+  if (source.engine != null && source.engine !== "sing-box") fail("invalid_default_engine", "新增节点统一使用 MiChongs sing-box。", 400);
   const rawPort = source.listenPort == null ? existing.listenPort : source.listenPort;
   const listenPort = rawPort == null || rawPort === "" || Number(rawPort) === 0 ? 0 : validatePort(rawPort);
   const listenAddress = String(source.listenAddress || existing.listenAddress || "::");
@@ -843,7 +841,7 @@ function normalizeDefaultNode(body, current) {
     options[key] = typeof value === "string" ? value.trim() : value;
   }
   validateProtocolSettings({ protocol, listenPort: listenPort || DEFAULT_RANDOM_PORT_MIN, listenAddress, options: defaultNodeInstallOptions({ protocol, options }) });
-  return { engine: defaultNodeEngine(protocol), protocol, listenPort, listenAddress, options, sniMode: "preferred", version: Math.max(1, Number(existing.version) || 1), updatedAt: existing.updatedAt || "" };
+  return { engine: "sing-box", protocol, listenPort, listenAddress, options, sniMode: "preferred", version: Math.max(1, Number(existing.version) || 1), updatedAt: existing.updatedAt || "" };
 }
 
 const NODE_PROTOCOL_LABELS = { vless: "VLESS", hysteria2: "Hysteria2", trojan: "Trojan", vmess: "VMess", shadowsocks: "Shadowsocks", tuic: "TUIC", anytls: "AnyTLS", "vless-xhttp": "VLESS XHTTP Reality" };
@@ -1061,7 +1059,7 @@ function safeMachine(machine) {
     removedFromKomariAt: machine.removedFromKomariAt || "",
      observedAddress: machine.observedAddress || "", addressCandidate: machine.addressCandidate || "", policy: Object.assign({}, machine.policy || {}, { managementTags: Array.isArray(machine.policy && machine.policy.managementTags) ? Array.from(new Set(machine.policy.managementTags.map((tag) => safeText(tag, 32)).filter(Boolean))).slice(0, 30) : [] }),
     discoveredAt: machine.discoveredAt || "", discoveredNodes: Array.isArray(machine.discoveredNodes) ? machine.discoveredNodes.map((node) => ({
-      tag: safeText(node.tag || "", 128), protocol: safeText(node.protocol || "unknown", 32),
+      runtimeId: node.runtimeId, tag: safeText(node.tag || "", 128), protocol: safeText(node.protocol || "unknown", 32),
       listen: { port: Number(node.listen && node.listen.port) || 0, address: safeText(node.listen && node.listen.address || "", 64), transport: safeText(node.listen && node.listen.transport || "unknown", 16) },
       managed: node.managed === true, importable: node.importable === true, options: { security: safeText(node.options && node.options.security || "", 32), sni: safeText(node.options && node.options.sni || "", 253), method: safeText(node.options && node.options.method || "", 64) },
       reason: safeText(node.reason || "", 64),
@@ -1592,7 +1590,7 @@ function validateDiscovery(job, result) {
   if (!result || result.schema !== 1 || result.adapterVersion !== ONEBOX_ADAPTER_VERSION || !result.runtime || result.runtime.engine !== "sing-box" || result.runtime.id !== "onebox-main" || !Array.isArray(result.instances) || result.instances.length > 500) return null;
   const allowedTransports = new Set(["tcp", "udp", "tcp+udp", "ws"]);
   const singBoxNodes = result.instances.slice(0, 200).filter((node) => node && typeof node.tag === "string" && node.tag.length > 0 && node.tag.length <= 128 && node.listen && Number.isInteger(Number(node.listen.port)) && Number(node.listen.port) >= 0 && Number(node.listen.port) <= 65535 && typeof node.protocol === "string").map((node) => ({
-    tag: safeText(node.tag, 128), protocol: safeText(node.protocol, 32),
+    runtimeId: "onebox-main", tag: safeText(node.tag, 128), protocol: safeText(node.protocol, 32),
     listen: { port: Number(node.listen.port), address: safeText(node.listen.address || "", 64), transport: allowedTransports.has(node.listen.transport) ? node.listen.transport : "unknown" },
     managed: node.managed === true, importable: node.importable === true,
     options: { security: safeText(node.options && node.options.security || "", 32), sni: safeText(node.options && node.options.sni || "", 253), method: safeText(node.options && node.options.method || "", 64) },
@@ -1600,7 +1598,7 @@ function validateDiscovery(job, result) {
   }));
   const xrayRuntime = Array.isArray(result.runtimes) ? result.runtimes.find((item) => item && item.runtime && item.runtime.engine === "xray" && item.runtime.id === "onebox-xray") : null;
   const xrayNodes = xrayRuntime && Array.isArray(xrayRuntime.instances) ? xrayRuntime.instances.slice(0, 100).filter((node) => node && typeof node.tag === "string" && node.tag.length > 0 && node.tag.length <= 128 && node.listen && Number.isInteger(Number(node.listen.port)) && Number(node.listen.port) >= 0 && Number(node.listen.port) <= 65535 && typeof node.protocol === "string").map((node) => ({
-    tag: safeText(node.tag, 128), protocol: safeText(node.protocol, 32),
+    runtimeId: "onebox-xray", tag: safeText(node.tag, 128), protocol: safeText(node.protocol, 32),
     listen: { port: Number(node.listen.port), address: safeText(node.listen.address || "", 64), transport: "tcp" },
     managed: node.managed === true, importable: node.importable === true && node.managed !== true && node.protocol === "vless-xhttp",
     options: { security: safeText(node.options && node.options.security || "", 32), sni: safeText(node.options && node.options.sni || "", 253), method: "" },
@@ -1765,7 +1763,7 @@ function ensureInstance(state, job, callbackInstance) {
       const enc = String(credential && credential.encryption || "");
       const encMode = enc === "none" ? "none" : (enc.split(".")[1] || "native");
       record.options = Object.assign({}, record.options, {
-        xhttpMode: callbackInstance.transport.mode, xhttpPath: callbackInstance.transport.path,
+        flow: credential.flow || "", xhttpMode: callbackInstance.transport.mode, xhttpPath: callbackInstance.transport.path,
         ...(callbackInstance.transport.xPaddingBytes ? { paddingBytes: callbackInstance.transport.xPaddingBytes } : {}),
         encryption: encMode, ...(encMode !== "none" ? { encryptionAuth: enc.length > 400 ? "mlkem768" : "x25519" } : {}),
       });
@@ -1905,8 +1903,8 @@ async function pollPendingJobs() {
         const discovered = validateDiscovery(job, extractDiscovery(result));
         const runtimeStatus = validateRuntimeStatus(extractRuntimeStatus(result));
         const expectedTag = "kns-" + job.instanceId;
-        const candidate = discovered && discovered.find((node) => node.tag === expectedTag && node.managed && node.protocol === job.protocol && node.listen.port === job.listenPort && node.listen.transport === job.listenTransport);
-        const oldTagRemains = discovered && discovered.some((node) => node.tag === job.legacyTag);
+        const candidate = discovered && discovered.find((node) => node.runtimeId === job.runtimeId && node.tag === expectedTag && node.managed && node.protocol === job.protocol && node.listen.port === job.listenPort && node.listen.transport === job.listenTransport);
+        const oldTagRemains = discovered && discovered.some((node) => node.runtimeId === job.runtimeId && node.tag === job.legacyTag);
         const machine = state.machines.find((item) => item.uuid === job.machineUuid);
         if (!candidate || oldTagRemains || !runtimeStatus || !machine || !job.callback || job.callback.status !== "succeeded") {
           job.state = "needs_reconcile"; job.updatedAt = now(); job.message = "旧节点接管未完成双重核验；请检查 OneBox 配置和节点 tag。"; closeJob(job); changed = true; continue;
@@ -1935,7 +1933,7 @@ async function pollPendingJobs() {
       }
         if (job.action === "instance.status") {
           const instance = state.instances.find((item) => item.id === job.instanceId && item.machineUuid === job.machineUuid);
-          if (!status || !instance || !status.runtime || !ONEBOX_ENGINES.has(status.runtime.engine)) {
+          if (!status || !instance || !status.runtime || !ONEBOX_ENGINES.has(status.runtime.engine) || (status.instance && status.runtime.engine !== runtimeEngineFor(job.runtimeId))) {
             job.state = "needs_reconcile"; job.updatedAt = now(); job.message = "远端状态结果无法与登记实例匹配。"; changed = true; continue;
           }
           if (status.instance && status.instance.id === job.instanceId) {
@@ -2011,7 +2009,7 @@ function createJob(state, req, action, machine, spec, existingInstance) {
   const instance = existingInstance || {
     id: spec.id || randomId("kns"), machineUuid: machine.uuid, name: safeText(spec.name || machine.name + " " + spec.protocol, 80),
     tags: Array.isArray(spec.tags) ? spec.tags.map((tag) => safeText(tag, 32)).filter(Boolean) : [], protocol: spec.protocol,
-    runtimeId: runtimeIdForProtocol(spec.protocol), listen: { port: spec.port, address: spec.listenAddress, transport: spec.transport }, options: spec.options,
+    runtimeId: spec.runtimeId || "onebox-main", listen: { port: spec.port, address: spec.listenAddress, transport: spec.transport }, options: spec.options,
   };
   const idempotencyKey = safeText(spec.idempotencyKey || randomId("idem"), 256);
   const job = {
@@ -2479,7 +2477,7 @@ async function handleAction(req, res) {
         if (portConflicts(state, machineUuid, validated.port, validated.transport, instanceId, validated.listenAddress)) fail("port_conflict", "该机器已有节点占用相同监听地址、端口和传输类型。", 409);
         const nat = externalPort ? { externalPort } : null;
         const instanceName = safeText(String(body.name || "").trim() || resolvedNames.get(machineUuid) || await automaticInstanceName(machine, validated.protocol, externalPort || validated.port, validated.options, body.endpointHost), 80);
-        const instance = { id: instanceId, machineUuid, runtimeId: runtimeIdForProtocol(validated.protocol), name: instanceName, tags, protocol: validated.protocol, listen: { port: validated.port, transport: validated.transport, address: validated.listenAddress }, options: validated.options, endpointOverride, nat };
+        const instance = { id: instanceId, machineUuid, runtimeId: "onebox-main", name: instanceName, tags, protocol: validated.protocol, listen: { port: validated.port, transport: validated.transport, address: validated.listenAddress }, options: validated.options, endpointOverride, nat };
         if (nat) {
           const publicEndpoint = candidateAddress(machine, state, instance);
           if (!publicEndpoint) fail("nat_endpoint_missing", "配置 NAT 外部端口时，必须提供公网 Endpoint 地址或先同步机器地址。", 409);
@@ -2626,11 +2624,11 @@ async function handleAction(req, res) {
     const address = ["::", "0.0.0.0", "127.0.0.1", "::1"].includes(candidate.listen.address) ? candidate.listen.address : "::";
     const instanceName = String(body.name || "").trim() || await automaticInstanceName(machine, candidate.protocol, importEndpoint.port || candidate.listen.port, candidate.options, importEndpoint.host);
     const spec = {
-      id: instanceId, legacyTag, name: safeText(instanceName, 80), tags: Array.isArray(body.tags) ? body.tags.map((tag) => safeText(tag, 32)).filter(Boolean) : legacyExisting && legacyExisting.tags || [],
+      id: instanceId, runtimeId: candidate.runtimeId || (candidate.protocol === "vless-xhttp" ? "onebox-xray" : "onebox-main"), legacyTag, name: safeText(instanceName, 80), tags: Array.isArray(body.tags) ? body.tags.map((tag) => safeText(tag, 32)).filter(Boolean) : legacyExisting && legacyExisting.tags || [],
       protocol: candidate.protocol, port: candidate.listen.port, listenAddress: address, transport: candidate.listen.transport,
       options: candidate.options || {}, endpointOverride, nat, idempotencyKey, twoFactorCode: body.twoFactorCode, requestHash,
     };
-    const claimInstance = legacyExisting ? Object.assign({}, legacyExisting, { protocol: candidate.protocol, listen: { port: candidate.listen.port, address, transport: candidate.listen.transport }, options: candidate.options || {}, endpointOverride, nat, name: spec.name, tags: spec.tags }) : null;
+    const claimInstance = legacyExisting ? Object.assign({}, legacyExisting, { runtimeId: spec.runtimeId, protocol: candidate.protocol, listen: { port: candidate.listen.port, address, transport: candidate.listen.transport }, options: candidate.options || {}, endpointOverride, nat, name: spec.name, tags: spec.tags }) : null;
     const { job, params } = createJob(state, req, action, machine, spec, claimInstance);
     job.legacyTag = legacyTag; job.requestHash = requestHash;
     audit(state, req, "instance.legacy_import.authorized", { jobId: job.id, machineUuid: machine.uuid, instanceId: job.instanceId, legacyTag });
@@ -2874,8 +2872,8 @@ async function handleAction(req, res) {
     const version = String(body.version || "latest");
     const engine = body.engine == null || body.engine === "" ? "sing-box" : String(body.engine);
     if (!["sing-box", "xray"].includes(engine) || (engine === "xray" && action !== "runtime.kernel.update")) fail("invalid_upgrade_engine", "内核升级目标只能是 sing-box 或 xray。", 400);
-    if (action === "runtime.kernel.update" && version !== "latest") fail("invalid_upgrade_version", "KNS 仅支持升级到最新稳定版内核。", 400);
-    if (engine === "xray" && !(machine.runtimeStatus && machine.runtimeStatus.xrayVersion)) fail("xray_not_installed", "该探针尚未安装 Xray 内核，请先安装 VLESS XHTTP Reality 节点。", 409);
+    if (action === "runtime.kernel.update" && version !== "latest") fail("invalid_upgrade_version", "KNS 仅支持升级到最新发布的内核。", 400);
+    if (engine === "xray" && !(machine.runtimeStatus && machine.runtimeStatus.xrayVersion)) fail("xray_not_installed", "该探针尚未安装 Xray 内核。", 409);
     const idempotencyKey = safeText(body.idempotencyKey || "", 256);
     if (!idempotencyKey) fail("idempotency_key_required", "每次 OneBox 运行时升级都必须提供 idempotencyKey。", 400);
     const requestHash = crypto.createHash("sha256").update(JSON.stringify({ action, machineUuid: machine.uuid, target: action === "runtime.kernel.update" ? engine + ":" + version : "main" })).digest("hex");
@@ -2889,7 +2887,7 @@ async function handleAction(req, res) {
     if (conflict) fail("runtime_busy", "该探针的共享 OneBox Runtime 仍有未完成任务。", 409);
     const spec = { idempotencyKey, requestHash, version, engine, twoFactorCode: body.twoFactorCode };
     const { job, params } = createRuntimeUpgradeJob(state, req, action, machine, spec);
-    audit(state, req, "runtime.upgrade.authorized", { jobId: job.id, action, machineUuid: machine.uuid, target: action === "runtime.kernel.update" ? "latest-stable-" + engine : "main" });
+    audit(state, req, "runtime.upgrade.authorized", { jobId: job.id, action, machineUuid: machine.uuid, target: action === "runtime.kernel.update" ? "latest-" + engine : "main" });
     save(state);
     const submitted = await finishDispatch(job, params);
     return json(res, 202, { ok: !["failed", "cancelled"].includes(submitted.state), job: safeJob(submitted) });
@@ -2921,7 +2919,7 @@ async function handleAction(req, res) {
     if (actionName === "install") {
       const nat = body.externalPort ? { externalPort: validatePort(body.externalPort) } : null;
       const instanceName = String(body.name || "").trim() || await automaticInstanceName(machine, validated.protocol, body.externalPort || validated.port, validated.options, body.endpointHost);
-      instance = { id: proposedId, machineUuid, runtimeId: runtimeIdForProtocol(validated.protocol), name: safeText(instanceName, 80), tags: Array.isArray(body.tags) ? body.tags.map((tag) => safeText(tag, 32)).filter(Boolean) : [], protocol: validated.protocol, listen: { port: validated.port, transport: validated.transport, address: validated.listenAddress }, options: validated.options, endpointOverride: makeEndpointOverride(body.endpointHost, body.endpointPort, !!state.settings.privateSite), nat };
+      instance = { id: proposedId, machineUuid, runtimeId: "onebox-main", name: safeText(instanceName, 80), tags: Array.isArray(body.tags) ? body.tags.map((tag) => safeText(tag, 32)).filter(Boolean) : [], protocol: validated.protocol, listen: { port: validated.port, transport: validated.transport, address: validated.listenAddress }, options: validated.options, endpointOverride: makeEndpointOverride(body.endpointHost, body.endpointPort, !!state.settings.privateSite), nat };
       if (instance.nat) {
         const publicEndpoint = candidateAddress(machine, state, instance);
         if (!publicEndpoint) fail("nat_endpoint_missing", "配置 NAT 外部端口时，必须提供公网 Endpoint 地址或先同步机器地址。", 409);
@@ -2930,7 +2928,7 @@ async function handleAction(req, res) {
         if (natMappingConflicts(state, instance.nat.externalPort, validated.transport, endpointPublicHosts(publicEndpoint), proposedId)) fail("nat_mapping_conflict", "公网 IP、外部端口和 TCP/UDP 传输组合已被另一个 KNS 实例占用。", 409);
       }
     } else if (actionName === "reconfigure") {
-      if (runtimeIdForProtocol(validated.protocol) !== (instance.runtimeId || "onebox-main")) fail("runtime_mismatch", "重配置不能在 sing-box 与 Xray 运行时之间切换协议；请卸载后重新安装。", 409);
+      if (instance.runtimeId === "onebox-xray" && validated.protocol !== instance.protocol) fail("runtime_mismatch", "旧 Xray 节点不能切换协议，请新建 sing-box 节点。", 409);
       instance = Object.assign({}, instance, { protocol: validated.protocol, listen: { port: validated.port, transport: validated.transport, address: validated.listenAddress }, options: validated.options });
     }
     spec.id = proposedId; spec.port = actionName === "reinstall" ? instance.listen.port : validated.port; spec.listenAddress = actionName === "reinstall" ? instance.listen.address : validated.listenAddress; spec.transport = actionName === "reinstall" ? instance.listen.transport : validated.transport; spec.protocol = instance.protocol; spec.options = instance.options; spec.name = instance.name; spec.tags = instance.tags;

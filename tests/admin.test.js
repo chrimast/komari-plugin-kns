@@ -7,6 +7,15 @@ const path = require("node:path");
 const vm = require("node:vm");
 
 const source = fs.readFileSync(path.join(__dirname, "../pages/admin.html"), "utf8");
+
+test("new installs name MiChongs sing-box and the update card links the full source URL", () => {
+  const card = between("<h2>插件更新</h2>", 'id="pluginUpdateStatus"');
+  const repo = "https://github.com/chrimast/komari-plugin-kns";
+  assert.ok(card.includes(`href="${repo}" target="_blank" rel="noopener noreferrer">${repo}</a>`));
+  assert.match(source, /MiChongs sing-box/);
+  assert.match(source, /按节点出口 IP 所在地区自动优选/);
+  assert.doesNotMatch(source, /XHTTP Reality（Xray）|www\.sinet\.ad\.jp|共享 sing-box Runtime|固定 SHA-256/);
+});
 function between(start, end) { return source.slice(source.indexOf(start), source.indexOf(end, source.indexOf(start))); }
 
 function requestContext(fetch) {

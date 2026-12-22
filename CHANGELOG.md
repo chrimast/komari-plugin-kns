@@ -2,6 +2,10 @@
 
 This file records public releases. Private development history before the first public release is intentionally not included.
 
+## [1.4.9] - 2026-12-22
+
+- 新节点使用 OneBox 主运行时（MiChongs sing-box），保留旧 Xray 节点管理；Reality 留空由节点优选，更新栏加入仓库链接。已有机器请先升级 OneBox 脚本和 sing-box 内核。
+
 ## [1.4.8] - 2026-12-15
 
 - Removed the page-only theme switch (跟随 / 亮色 / 暗色) from the top bar. The page always follows the Komari theme, reacts when Komari switches, and ignores any preview saved by an older version.

@@ -300,9 +300,7 @@ function mihomo(proxies, providerOnly) {
   return output.join("\n") + "\n";
 }
 
-function singbox(allProxies, full) {
-  // Official sing-box has no XHTTP transport or VLESS Encryption; such nodes are skipped instead of emitting a broken outbound.
-  const proxies = allProxies.filter((proxy) => proxy.network !== "xhttp");
+function singbox(proxies, full) {
   const outbounds = proxies.map((proxy) => {
     const item = { type: proxy.type === "ss" ? "shadowsocks" : proxy.type, tag: proxy.name, server: proxy.server, server_port: proxy.port };
     if (proxy.uuid) item.uuid = proxy.uuid;
@@ -337,7 +335,12 @@ function singbox(allProxies, full) {
       if (proxy["idle-session-timeout"]) item.idle_session_timeout = proxy["idle-session-timeout"] + "s";
       if (proxy["min-idle-session"]) item.min_idle_session = proxy["min-idle-session"];
     }
-    if (proxy.network && proxy.network !== "tcp") item.transport = { type: proxy.network };
+    if (proxy.network === "xhttp") {
+      const xhttp = proxy["xhttp-opts"];
+      item.transport = { type: "xhttp", path: xhttp.path, mode: xhttp.mode };
+      if (xhttp["x-padding-bytes"]) item.transport.x_padding_bytes = xhttp["x-padding-bytes"];
+      if (proxy.encryption) item.encryption = proxy.encryption;
+    } else if (proxy.network && proxy.network !== "tcp") item.transport = { type: proxy.network };
     return item;
   });
   if (!full) return { outbounds };
@@ -584,8 +587,7 @@ function renderSubscription(prepared, format) {
     }
     case "singbox-outbounds":
     case "singbox-full": {
-      const usable = proxies.filter((proxy) => proxy.network !== "xhttp");
-      return { body: JSON.stringify(singbox(proxies, format === "singbox-full"), null, 2) + "\n", contentType: "application/json; charset=utf-8", successCount: usable.length, skippedCount: skippedCount + proxies.length - usable.length };
+      return { body: JSON.stringify(singbox(proxies, format === "singbox-full"), null, 2) + "\n", contentType: "application/json; charset=utf-8", successCount: proxies.length, skippedCount };
     }
     case "loon": return clientResult(loon(proxies.filter(noAnytlsReality), proxies.length));
     case "surge": return clientResult(surge(proxies, true));
