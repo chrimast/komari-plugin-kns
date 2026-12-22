@@ -379,6 +379,13 @@
     }
     @media (prefers-reduced-motion:reduce) { *,*::before,*::after { animation-duration:.01ms !important; transition-duration:.01ms !important; } }
 
+      #pluginUpdateCard .update-row { display:flex; align-items:center; justify-content:space-between; gap:12px; flex-wrap:wrap; }
+    #pluginUpdateCard .update-info { min-width:0; flex:1 1 360px; overflow-wrap:anywhere; }
+    #pluginUpdateCard h2 { margin:0 0 4px; }
+    #pluginUpdateCard p { margin:4px 0 0; }
+    #pluginUpdateCard .actions { display:flex; flex-wrap:wrap; gap:8px; margin:0; }
+    #pluginUpdateCard button { padding:6px 12px; font-size:12px; }
+    #pluginUpdateStatus:empty { display:none; }
   </style>
   <script>
     (function () {
@@ -560,7 +567,17 @@
   </section>
 
   <section id="settings" class="panel">
-    <div class="card"><h2>插件更新</h2><p class="muted small">项目仓库：<a style="overflow-wrap:anywhere" href="https://github.com/chrimast/komari-plugin-kns" target="_blank" rel="noopener noreferrer">https://github.com/chrimast/komari-plugin-kns</a></p><div class="actions"><button id="checkPluginUpdate" class="secondary" type="button">检查更新</button><button id="installPluginUpdate" type="button" hidden>安装更新</button></div><p id="pluginUpdateStatus" class="status muted" role="status"></p></div>
+    <div class="card" id="pluginUpdateCard">
+      <div class="update-row">
+        <div class="update-info">
+          <h2>插件更新</h2>
+          <p class="muted small">GitHub 仓库：<a href="https://github.com/chrimast/komari-plugin-kns" target="_blank" rel="noopener noreferrer">https://github.com/chrimast/komari-plugin-kns</a></p>
+          <p class="muted small"><span id="updateCurrentVersion"></span>更新包从官方 GitHub 发布页下载并校验后，由 Komari 替换并重启插件。</p>
+        </div>
+        <div class="actions"><button id="checkPluginUpdate" class="secondary" type="button">检查更新</button><button id="installPluginUpdate" type="button" hidden>安装更新</button></div>
+      </div>
+      <p id="pluginUpdateStatus" class="status muted" role="status"></p>
+    </div>
     <div class="card"><h2>服务与转换设置</h2><div class="grid"><label>Komari HTTPS 公网地址<input id="publicBaseUrl" type="url" placeholder="https://monitor.example.com"></label><label>SubConverter 接口<input id="subconverterUrl" type="url" placeholder="留空关闭；https://converter.example.com/sub"></label><label>默认转换 target<select id="converterTarget"><option value="clash">Clash</option><option value="surge">Surge</option><option value="loon">Loon</option><option value="stash">Stash</option><option value="singbox">sing-box</option><option value="v2rayn">V2RayN</option><option value="v2rayng">V2RayNG</option><option value="shadowrocket">Shadowrocket</option><option value="mixed">Mixed</option></select></label><label><input id="privateSite" type="checkbox">允许发布私有 Endpoint（仅内网订阅）</label></div><p class="muted small">令牌创建或轮换后，可在订阅结果中选择客户端。Clash 可选默认、ACL4SSR 轻量或完整规则模板（由当前 SubConverter 服务提供）；转换端会跳过目标客户端无法表示的协议。</p><p class="notice">KNS 回调要求 HTTPS 公网地址。外部 SubConverter 会收到原始订阅 URI 与其中的凭据；默认不启用外部转换，仅提供 KNS 原生订阅。需要转换时请显式配置可信 HTTPS 转换器；留空可关闭，不支持 HTTP。旧版保存的 HTTP 地址会被忽略，按空值处理。</p><div class="actions"><button id="saveSettings">保存设置</button><span id="settingsStatus" class="status muted"></span></div><p class="small muted">OneBox 安装脚本固定到已审查的 Git commit 和 SHA256，不从可变 main 分支执行。</p><p id="installerPin" class="small"></p></div>
     <div class="card"><h2>默认部署与新探针授权</h2><p class="muted">默认模板只应用于首次发现的新探针。自动部署默认关闭；已派发任务不受开关变化影响。</p><div class="grid"><label>默认协议<select id="defaultNodeProtocol"><option value="vless">VLESS + Reality（sing-box）</option><option value="vless-xhttp">VLESS XHTTP Reality（sing-box）</option><option value="hysteria2">Hysteria2（sing-box）</option><option value="anytls">AnyTLS（sing-box）</option></select></label><label>默认监听端口<input id="defaultNodePort" type="number" min="1" max="65535" placeholder="留空 = 每台随机高位端口"></label><label>默认服务监听地址<select id="defaultNodeAddress"><option value="::">双栈通配 ::</option><option value="0.0.0.0">IPv4 通配 0.0.0.0</option></select></label><label><input id="autoProvisionEnabled" type="checkbox">授权新探针自动部署</label></div><div id="defaultNodeOptions" class="grid"></div><p id="autoProvisionStatus" class="small muted"></p><div class="actions"><button id="saveDefaultNode">保存默认部署设置</button></div></div>
     <div class="card"><h2>数据恢复</h2><p class="muted">每日保留 7 份状态和密钥备份。恢复前会校验状态与配对密钥；有未完成远程任务时会阻止维护。</p><div class="toolbar"><select id="backupSelect"></select><button id="restoreBackup" class="danger">预览并恢复所选备份</button><button id="exportState" class="secondary">导出加密备份</button><input id="importBackupFile" type="file" accept="application/json,.json"><button id="importBackup" class="danger">预检并导入加密备份</button></div></div>
@@ -2456,6 +2473,7 @@
   }
   function renderPluginVersion(){
     const version=String((state&&state.pluginVersion)||"").trim();
+    if ($("updateCurrentVersion")) $("updateCurrentVersion").textContent = version ? "当前 v" + version + "。" : "";
     const source=String((state&&state.sourceUrl)||("https://github.com/chrimast/komari-plugin-kns"+(version?"/tree/v"+version:"")));
     const label=version?"Komari KNS v"+version:"Komari KNS（版本未知）";
     if($("runningVersion"))$("runningVersion").textContent=version?"当前运行版本 v"+version:"尚未读取到运行版本";

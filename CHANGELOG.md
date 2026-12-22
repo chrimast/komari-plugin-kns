@@ -2,6 +2,10 @@
 
 This file records public releases. Private development history before the first public release is intentionally not included.
 
+## [1.4.10] - 2026-12-22
+
+- 插件更新栏与 WAF 布局统一，操作按钮随窄屏换行。
+
 ## [1.4.9] - 2026-12-22
 
 - 新节点使用 OneBox 主运行时（MiChongs sing-box），保留旧 Xray 节点管理；Reality 留空由节点优选，更新栏加入仓库链接。已有机器请先升级 OneBox 脚本和 sing-box 内核。
