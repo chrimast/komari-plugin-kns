@@ -364,6 +364,15 @@ test("one-click batch scan only claims freshly scanned online machines", { skip:
   });
   await page.goto(`http://127.0.0.1:${server.address().port}/`);
   await page.locator('[data-panel="machines"]').click();
+  const buttons = page.locator('.actions:has(> #scanAndClaimAll) > button');
+  assert.deepEqual(await buttons.evaluateAll(items => items.map(item => item.id)),
+    ['scanLegacySelected', 'reloadMachines', 'scanAndClaimAll', 'export']);
+  assert.equal(await page.getByText('批量扫描与机器同步', { exact: true }).count(), 0);
+  assert.ok(await page.locator('#scanBatchStatus').isVisible());
+  assert.equal(new Set(await buttons.evaluateAll(items => items.map(item => item.offsetTop))).size, 1);
+  await page.setViewportSize({ width: 390, height: 800 });
+  assert.ok(new Set(await buttons.evaluateAll(items => items.map(item => item.offsetTop))).size > 1);
+  assert.ok(await buttons.evaluateAll(items => items.every(item => item.getBoundingClientRect().right <= innerWidth)));
   await page.locator('#scanAndClaimAll').click();
   assert.match(await page.locator('#operationDescription').textContent(), /重载对应 OneBox 服务/);
   await page.locator('#operationConfirm').click();

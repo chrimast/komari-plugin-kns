@@ -524,7 +524,7 @@
 
   <section id="machines" class="panel">
     <div class="card">
-      <div class="hero"><div><h2>机器与节点</h2><p class="muted">按 Komari 服务器列表顺序展示。可按区域、虚拟化类型、在线状态、OneBox 检测结果和协议筛选，也可切换卡片密度。虚拟化类型读取 Komari 探针上报，未上报时显示“虚拟化未识别”。</p></div><div class="actions"><button id="scanAndClaimAll" type="button">一键扫描并接管</button><button id="export" class="secondary">导出加密备份</button></div></div>
+      <div class="hero"><div><h2>机器与节点</h2><p class="muted">按 Komari 服务器列表顺序展示。可按区域、虚拟化类型、在线状态、OneBox 检测结果和协议筛选，也可切换卡片密度。虚拟化类型读取 Komari 探针上报，未上报时显示“虚拟化未识别”。</p></div><div class="actions"><button id="scanLegacySelected" class="secondary">只读扫描全部在线机器</button><button id="reloadMachines" class="secondary">立即同步 Komari 机器</button><button id="scanAndClaimAll" type="button">一键扫描并接管</button><button id="export" class="secondary">导出加密备份</button></div></div>
       <div class="machine-toolbar">
         <div class="filter-field"><span class="filter-label">区域</span><div class="filter-select" data-filter-for="machineRegionFilter"><select id="machineRegionFilter" class="filter-native" tabindex="-1" aria-hidden="true"><option value="all">全部区域</option></select><button type="button" class="filter-trigger" aria-haspopup="listbox" aria-expanded="false"><span class="filter-value">全部区域</span><svg class="filter-caret" viewBox="0 0 24 24" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></button><div class="filter-menu" role="listbox" hidden></div></div></div>
         <div class="filter-field"><span class="filter-label">虚拟化</span><div class="filter-select" data-filter-for="machineVirtualizationFilter"><select id="machineVirtualizationFilter" class="filter-native" tabindex="-1" aria-hidden="true"><option value="all">全部类型</option></select><button type="button" class="filter-trigger" aria-haspopup="listbox" aria-expanded="false"><span class="filter-value">全部类型</span><svg class="filter-caret" viewBox="0 0 24 24" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></button><div class="filter-menu" role="listbox" hidden></div></div></div>
@@ -533,7 +533,7 @@
         <div class="filter-field"><span class="filter-label">协议</span><div class="filter-select" data-filter-for="machineProtocolFilter"><select id="machineProtocolFilter" class="filter-native" tabindex="-1" aria-hidden="true"><option value="all">全部协议</option></select><button type="button" class="filter-trigger" aria-haspopup="listbox" aria-expanded="false"><span class="filter-value">全部</span><svg class="filter-caret" viewBox="0 0 24 24" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></button><div class="filter-menu" role="listbox" hidden></div></div></div>
       </div>
       <p id="machineFilterSummary" class="small muted" aria-live="polite"></p>
-      <details class="machine-advanced"><summary>批量扫描与机器同步</summary><div class="actions"><button id="scanLegacySelected" class="secondary">只读扫描全部在线机器</button><button id="reloadMachines" class="secondary">立即同步 Komari 机器</button></div><p id="scanBatchStatus" class="status small muted" role="status">KNS 每 15 秒自动同步 Komari 机器清单；删除或重新接入的机器会自动更新。此按钮可立即同步。只读扫描不会安装、修改或卸载节点。</p></details>
+      <p id="scanBatchStatus" class="status small muted" role="status">KNS 每 15 秒自动同步 Komari 机器清单；删除或重新接入的机器会自动更新。此按钮可立即同步。只读扫描不会安装、修改或卸载节点。</p>
       <p id="batchClaimStatus" class="status muted" role="status"></p><div id="batchClaimResults" class="result-list"></div>
       <p class="small muted">OneBox 检测状态来自最近 30 分钟的只读扫描；未扫描或结果过期不代表机器没有安装 OneBox。</p>
       <div id="machineRows" class="machine-list"><p class="muted empty-state">正在读取机器…</p></div>
