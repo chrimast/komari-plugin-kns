@@ -2,6 +2,12 @@
 
 This file records public releases. Private development history before the first public release is intentionally not included.
 
+## [1.4.11] - 2026-12-26
+
+- 精简机器与节点页面，默认显示全部机器，批量只读扫描覆盖全部在线机器。
+- 旧版“不纳管”和禁用远程安装标记不再生效。管理员可主动向在线机器下发安装任务，新探针自动部署仍由独立开关控制。
+- 普通 TLS 支持留空 SNI 交由 OneBox 选择，具体能力取决于节点安装器；改进 NAT 端口冲突检查和订阅统计。保留 MiChongs 单主内核，不引入 Tsubasa。
+
 ## [1.4.10] - 2026-12-22
 
 - 插件更新栏与 WAF 布局统一，操作按钮随窄屏换行。

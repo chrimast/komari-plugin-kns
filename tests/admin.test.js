@@ -648,7 +648,7 @@ test("install wizard shows all machines and only online rows can be selected", (
   assert.match(render, /snapshot\.machines\.filter\(\(machine\)=>!machine\.removedFromKomariAt\)/);
   assert.match(render, /checkbox\.disabled=installPlanRunning\|\|machine\.online!==true/);
   assert.doesNotMatch(render, /machine\.policy\.deployAllowed/);
-  assert.match(source, /const selected = state\.machines\.filter\(\(machine\) => !machine\.removedFromKomariAt && machine\.online === true\)/);
+  assert.match(source, /const online = selected\.filter\(\(machine\) => machine\.online === true\)/);
 });
 
 test("machine edits no longer save deploy or unmanaged policies", () => {
@@ -772,6 +772,19 @@ test("check-update copy distinguishes equal, older, and newer GitHub latest tags
   assert.doesNotMatch(source, /function compareSemver/);
 });
 
+test("read-only scan includes all online probes even above 100", async () => {
+  const online = Array.from({length:101}, (_,i)=>({uuid:String(i),online:true}));
+  const calls = [];
+  const ctx = vm.createContext({state:{machines:[...online,{online:false},{online:null},{online:true,removedFromKomariAt:"gone"}]},
+    draftScopes:new Map(), legacyScanFailures:new Map(), legacyScanRunning:false, batchClaimRunning:false,
+    $:()=>({}), setStatus(){}, askOperation:async()=>true, idempotencyKey:()=>"fixture", refresh:async()=>{},
+    postAction:async body=>{calls.push([body.action,body.machineUuid]);return {ok:true};}});
+  vm.runInContext(between("  async function discoverLegacyNodesBatch(","  async function waitForBatchClaimJob("),ctx);
+  await ctx.discoverLegacyNodesBatch();
+  assert.deepEqual(calls,online.map(m=>["machine.discover",m.uuid]));
+  assert.equal(/selectOnlineScans|clearScanSelection|legacyScanSelection/.test(source),false);
+});
+
 test("scan and claim all waits for this scan and skips offline or failed machines", async () => {
   const actions = [], status = [], rendered = [];
   const node = (tag) => ({ tag, protocol: "vless", importable: true, managed: false, listen: { port: 443, transport: "tcp" } });
@@ -794,7 +807,7 @@ test("scan and claim all waits for this scan and skips offline or failed machine
       return { ok: true, job };
     },
   });
-  vm.runInContext(between("  async function waitForBatchClaimJob(", "  function selectOnlineLegacyScanMachines("), context);
+  vm.runInContext(between("  async function waitForBatchClaimJob(", "  async function importLegacyNode("), context);
   await context.scanAndClaimAll();
   assert.deepEqual(actions.map((item) => [item.action, item.machineUuid, item.legacyTag]), [
     ["machine.discover", "a", undefined], ["machine.import", "a", "first"], ["machine.import", "a", "second"], ["machine.discover", "b", undefined], ["machine.discover", "d", undefined], ["machine.import", "d", "included"],

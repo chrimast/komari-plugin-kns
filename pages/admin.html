@@ -533,7 +533,7 @@
         <div class="filter-field"><span class="filter-label">协议</span><div class="filter-select" data-filter-for="machineProtocolFilter"><select id="machineProtocolFilter" class="filter-native" tabindex="-1" aria-hidden="true"><option value="all">全部协议</option></select><button type="button" class="filter-trigger" aria-haspopup="listbox" aria-expanded="false"><span class="filter-value">全部</span><svg class="filter-caret" viewBox="0 0 24 24" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></button><div class="filter-menu" role="listbox" hidden></div></div></div>
       </div>
       <p id="machineFilterSummary" class="small muted" aria-live="polite"></p>
-      <details class="machine-advanced"><summary>批量扫描与机器同步</summary><div class="actions"><button id="selectOnlineScans" class="secondary">全选在线机器</button><button id="clearScanSelection" class="secondary">清空选择</button><button id="scanLegacySelected" class="secondary">扫描所选机器已有节点</button><button id="reloadMachines" class="secondary">立即同步 Komari 机器</button></div><p id="scanBatchStatus" class="status small muted" role="status">KNS 每 15 秒自动同步 Komari 机器清单；删除或重新接入的机器会自动更新。此按钮可立即同步。只读扫描不会安装、修改或卸载节点。</p></details>
+      <details class="machine-advanced"><summary>批量扫描与机器同步</summary><div class="actions"><button id="scanLegacySelected" class="secondary">只读扫描全部在线机器</button><button id="reloadMachines" class="secondary">立即同步 Komari 机器</button></div><p id="scanBatchStatus" class="status small muted" role="status">KNS 每 15 秒自动同步 Komari 机器清单；删除或重新接入的机器会自动更新。此按钮可立即同步。只读扫描不会安装、修改或卸载节点。</p></details>
       <p id="batchClaimStatus" class="status muted" role="status"></p><div id="batchClaimResults" class="result-list"></div>
       <p class="small muted">OneBox 检测状态来自最近 30 分钟的只读扫描；未扫描或结果过期不代表机器没有安装 OneBox。</p>
       <div id="machineRows" class="machine-list"><p class="muted empty-state">正在读取机器…</p></div>
@@ -710,7 +710,6 @@
   let profileDrawerExpiry = "";
   let profileDrawerSaving = false;
   const legacyScanFailures = new Map();
-  const legacyScanSelection = new Set();
 
   async function request(path, options = {}) {
     const timeoutMs = Number(options.timeoutMs) || 20000;
@@ -1585,12 +1584,10 @@
   async function discoverLegacyNodesBatch() {
     if(legacyScanRunning||batchClaimRunning)return;
     if(draftScopes.size)return setStatus("scanBatchStatus","请先保存或放弃草稿。","error");
-    const selected = state.machines.filter((machine) => !machine.removedFromKomariAt && machine.online === true);
-    if (!selected.length) { setStatus("scanBatchStatus", "先勾选一台或多台在线探针。", "error"); return; }
-    if (selected.length > 100) { setStatus("scanBatchStatus", "每批最多扫描 100 台探针，请分批选择。", "error"); return; }
+    const selected = state.machines.filter((machine) => !machine.removedFromKomariAt);
     const online = selected.filter((machine) => machine.online === true);
     const offlineCount = selected.length - online.length;
-    if (!online.length) { setStatus("scanBatchStatus", "所选探针当前都不在线，未提交扫描。", "error"); return; }
+    if (!online.length) { setStatus("scanBatchStatus", "当前没有在线探针，未提交扫描。", "error"); return; }
     legacyScanRunning=true;$('scanLegacySelected').disabled=true;$('scanAndClaimAll').disabled=true;
     try {
     const confirmation = await askOperation({ title:"确认只读扫描", description:"将对 "+online.length+" 台在线探针读取 OneBox 配置；不会安装、修改或卸载节点。"+(offlineCount?"\n"+offlineCount+" 台离线探针将跳过。":""), confirmLabel:"提交只读扫描" });
@@ -1614,7 +1611,6 @@
       }
     };
     await worker();
-    legacyScanSelection.clear();
     await refresh();
     const failed = results.filter((item) => !item.ok).length;
     const submitted = online.length - failed;
@@ -1686,19 +1682,6 @@
       batchClaimRunning=false;$("scanAndClaimAll").disabled=false;$("scanLegacySelected").disabled=false;
       await refresh();setStatus("batchClaimStatus",(stopped?"发现未保存草稿，已停止后续处理。":"批量处理结束：")+"已接管 "+claimed+" 个节点，处理时跳过 "+skipped+" 台，失败 "+failed+" 台；开始时跳过离线或未知 "+offlineCount+" 台。请查看各机器结果。",failed||stopped?"error":"success");
     }
-  }
-
-  function selectOnlineLegacyScanMachines() {
-    legacyScanSelection.clear();
-    state.machines.filter((machine) => !machine.removedFromKomariAt && machine.online === true).forEach((machine) => legacyScanSelection.add(machine.uuid));
-    renderMachines();
-    setStatus("scanBatchStatus", "已选择 " + legacyScanSelection.size + " 台在线探针；每批最多提交 100 台。", "muted");
-  }
-
-  function clearLegacyScanSelection() {
-    legacyScanSelection.clear();
-    renderMachines();
-    setStatus("scanBatchStatus", "已清空旧版节点扫描选择。", "muted");
   }
 
   async function importLegacyNode(machine, node, overrides={}) {
@@ -2486,7 +2469,7 @@
   async function loadOlderAudit(){if(!state.auditCursor)return;try{const page=await request("/admin/logs?limit=200&before="+encodeURIComponent(state.auditCursor));state.audit=(page.audit||[]).slice().reverse().concat(state.audit||[]);state.auditCursor=page.nextCursor||"";state.auditHasMore=page.hasMore===true;renderAudit();}catch(error){setStatus("globalStatus",error.message,"error");}}
   function applySetupGate(){
     const ready=!!(state&&state.settings&&state.settings.setupComplete===true);
-    const disabledIds=["selectOnlineScans","clearScanSelection","scanLegacySelected","reloadMachines","scanAndClaimAll","openProfileDrawer","createProfile","saveSettings","saveDefaultNode","restoreBackup","importBackup","startInstall"];
+    const disabledIds=["scanLegacySelected","reloadMachines","scanAndClaimAll","openProfileDrawer","createProfile","saveSettings","saveDefaultNode","restoreBackup","importBackup","startInstall"];
     for(const id of disabledIds)if($(id))$(id).disabled=!ready;
     $("scanAndClaimAll").disabled=!ready||batchClaimRunning||legacyScanRunning;
     $("scanLegacySelected").disabled=!ready||batchClaimRunning||legacyScanRunning;
@@ -2584,8 +2567,6 @@
     document.querySelectorAll(".tab").forEach((item)=>item.classList.toggle("active",item===tab));document.querySelectorAll("section.panel").forEach((panel)=>panel.classList.toggle("active",panel.id===tab.dataset.panel));
     const pageTitle=tab.dataset.title||tab.textContent.trim();if($("pageTitle"))$("pageTitle").textContent=pageTitle;if($("crumbCurrent"))$("crumbCurrent").textContent=pageTitle;try{window.scrollTo({top:0,behavior:"smooth"});}catch(_){}
   }));
-  $("selectOnlineScans").addEventListener("click",()=>{if(draftScopes.size)return setStatus("scanBatchStatus","请先保存或放弃草稿。","error");selectOnlineLegacyScanMachines();});
-  $("clearScanSelection").addEventListener("click",()=>{if(draftScopes.size)return setStatus("scanBatchStatus","请先保存或放弃草稿。","error");clearLegacyScanSelection();});
   $("scanLegacySelected").addEventListener("click",discoverLegacyNodesBatch);
   $("scanAndClaimAll").addEventListener("click",scanAndClaimAll);
   $("reloadMachines").addEventListener("click",async()=>{if(draftScopes.size)return setStatus("scanBatchStatus","请先保存或放弃草稿。","error");try{await postAction({action:"machine.sync"});await refresh();setStatus("scanBatchStatus","Komari 机器已同步。","success");}catch(error){setStatus("scanBatchStatus",error.message,"error");}});
