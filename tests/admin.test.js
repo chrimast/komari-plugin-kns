@@ -634,52 +634,29 @@ test("legacy imported node cards expose a status check without lifecycle actions
 });
 
 
-test("install wizard defaults to authorized online machines and explains an empty list", () => {
-  assert.match(source, /id="onlyAllowedMachines"[^>]*\bchecked\b/);
-  const rows = [];
-  const host = { replaceChildren() { rows.length = 0; }, append(...nodes) { rows.push(...nodes); } };
-  const checkbox = { checked: true };
-  const search = { value: "" };
-  const context = vm.createContext({
-    state: { machines: [
-      { uuid: "ok", name: "free", online: true, policy: { deployAllowed: true } },
-      { uuid: "offline", name: "offline", online: false, policy: { deployAllowed: true } },
-      { uuid: "denied", name: "denied", online: true, policy: { deployAllowed: false } },
-    ] },
-    $: (id) => id === "installMachines" ? host : id === "onlyAllowedMachines" ? checkbox : id === "installCheckIssues" ? { replaceChildren() {}, append() {}, hidden: true } : search,
-    installMachineChecks: new Map(), installPlanRunning: false, selectedMachineIds: () => [], installCheckReady: () => false, updateInstallSelectionSummary() {},
-    machineInstallSelectable: (machine) => machine.online === true && !!(machine.policy && machine.policy.deployAllowed === true),
-    el: (tag, text, cls) => ({ tag, text, cls, children: [], dataset: {}, classList: { add() {} }, setAttribute() {}, prepend(...nodes) { this.children.unshift(...nodes); }, append(...nodes) { this.children.push(...nodes); } }),
-    document: { createElement(tag) { return { tag, type: "", value: "", checked: false, disabled: false, dataset: {}, addEventListener() {} }; } },
-    installMachineSelection: new Set(),
-    latestServerSnapshot: null,
-    draftScopes: new Map(),
-    machineHasUnconfirmedDispatch: () => false,
-    machineRegionLabel: (value) => value || "",
-    machineInstallBlockReason(machine) { return machine.online !== true ? "机器离线或状态未知。" : machine.policy && machine.policy.deployAllowed ? "" : "此机器尚未授权远程安装。"; },
-    machineInstallAllowed(machine) { return machine.online === true && !!(machine.policy && machine.policy.deployAllowed); },
-    updateDraftControls() {},
-    recomputeAutoPorts() {},
-    updateConnectionPreview() {},
-  });
-  vm.runInContext(between("  function renderInstallMachineOptions(){", "  function wait(milliseconds)"), context);
-  context.renderInstallMachineOptions();
-  assert.equal(rows.length, 1);
-  assert.equal(rows[0].children.some((child) => child.text === "free"), true);
-  checkbox.checked = true;
-  context.state.machines.forEach((machine) => { machine.online = false; });
-  context.renderInstallMachineOptions();
-  assert.equal(rows.length, 1);
-  assert.match(rows[0].text, /没有已授权安装的在线机器/);
-  checkbox.checked = false;
-  search.value = "no-match";
-  context.state.machines[0].online = true;
-  context.renderInstallMachineOptions();
-  assert.match(rows[0].text, /没有符合搜索条件/);
-  const start = source.indexOf('const controls=el("div",null,"row-actions node-actions")');
-  const block = source.slice(start, source.indexOf("card.append(controls);", start));
-  assert.ok(block.indexOf('actionButton("核查"') < block.indexOf('managedBy!=="legacy_import"'), "legacy import check button from UX-0005 must remain");
+test("machine page removes search, unmanaged, install-authorization and scan-selection controls", () => {
+  const machineSection = source.slice(source.indexOf('id="machines"'), source.indexOf('id="jobs"'));
+  assert.doesNotMatch(machineSection, /查找机器|showUnmanagedMachines|加入批量扫描|允许远程安装|不纳管机器/);
+  assert.doesNotMatch(source, /installMachineSearch|homeMachineSearch|onlyAllowedMachines/);
+  assert.match(source, /installMachineSelection\.add\(machine\.uuid\)/);
+  assert.match(source, /machine\.online===true/);
 });
+
+test("install wizard shows all machines and only online rows can be selected", () => {
+  assert.doesNotMatch(source, /installMachineSearch|onlyAllowedMachines/);
+  const render = between("  function renderInstallMachineOptions(){", "  function renderInstallCheckIssues(");
+  assert.match(render, /snapshot\.machines\.filter\(\(machine\)=>!machine\.removedFromKomariAt\)/);
+  assert.match(render, /checkbox\.disabled=installPlanRunning\|\|machine\.online!==true/);
+  assert.doesNotMatch(render, /machine\.policy\.deployAllowed/);
+  assert.match(source, /const selected = state\.machines\.filter\(\(machine\) => !machine\.removedFromKomariAt && machine\.online === true\)/);
+});
+
+test("machine edits no longer save deploy or unmanaged policies", () => {
+  const update = between("  async function updatePolicy(", "  async function discoverLegacyNodes(");
+  assert.match(update, /policy:\{ addressMode,manualAddress,ddnsHostname,tags \}/);
+  assert.doesNotMatch(update, /deployAllowed|managementTags|unmanaged/);
+});
+
 
 test("attention todos skip resolved import jobs and duplicate reconcile rows", () => {
   const context = vm.createContext({});
@@ -802,7 +779,7 @@ test("scan and claim all waits for this scan and skips offline or failed machine
     { uuid: "a", name: "online", online: true, policy: { tags: [] }, discoveredNodes: [node("first"), node("second")] },
     { uuid: "b", name: "scan failure", online: true, policy: {}, discoveredNodes: [node("stale")] },
     { uuid: "c", name: "offline", online: false, policy: {}, discoveredNodes: [node("offline")] },
-    { uuid: "d", name: "unmanaged", online: true, policy: { managementTags: ["不纳管"] }, discoveredNodes: [node("excluded")] },
+    { uuid: "d", name: "legacy unmanaged", online: true, policy: { managementTags: ["不纳管"] }, discoveredNodes: [node("included")] },
   ];
   const snapshot = { machines, instances: [], jobs: [] };
   const elements = { batchClaimResults: { replaceChildren() {}, append(value) { rendered.push(value.text); } }, scanAndClaimAll: {}, scanLegacySelected: {} };
@@ -820,12 +797,12 @@ test("scan and claim all waits for this scan and skips offline or failed machine
   vm.runInContext(between("  async function waitForBatchClaimJob(", "  function selectOnlineLegacyScanMachines("), context);
   await context.scanAndClaimAll();
   assert.deepEqual(actions.map((item) => [item.action, item.machineUuid, item.legacyTag]), [
-    ["machine.discover", "a", undefined], ["machine.import", "a", "first"], ["machine.import", "a", "second"], ["machine.discover", "b", undefined],
+    ["machine.discover", "a", undefined], ["machine.import", "a", "first"], ["machine.import", "a", "second"], ["machine.discover", "b", undefined], ["machine.discover", "d", undefined], ["machine.import", "d", "included"],
   ]);
   assert.ok(actions.filter((item) => item.action === "machine.import").every((item) => !("name" in item)));
   assert.ok(rendered.some((text) => text.includes("已接管 2")));
   assert.ok(rendered.some((text) => text.includes("scan failed")));
-  assert.match(status.at(-1), /已接管 2 个节点/);
+  assert.match(status.at(-1), /已接管 3 个节点/);
 });
 
 test("a node's own endpoint draft can be submitted during takeover", async () => {

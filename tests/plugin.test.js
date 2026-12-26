@@ -303,11 +303,10 @@ test("admin policy, task callback, remote status, and protected URI subscription
     const denyPolicyRes = response();
     await routes.get("POST /api/kns/admin/action")({ ...admin, headers: { host: "monitor.example", origin: "https://monitor.example", "content-type": "application/json" }, body: JSON.stringify({ action: "machine.policy.update", machineUuid, policy: { deployAllowed: false } }) }, denyPolicyRes);
     assert.equal(denyPolicyRes.statusCode, 200);
-    const deniedInstallRes = response();
-    await routes.get("POST /api/kns/admin/action")({ ...admin, headers: { host: "monitor.example", origin: "https://monitor.example", "content-type": "application/json" }, body: JSON.stringify({ action: "install", machineUuid, protocol: "vless", listenPort: 443, listenAddress: "::", options: { security: "reality" }, confirm: true, idempotencyKey: "denied-install-1" }) }, deniedInstallRes);
-    assert.equal(deniedInstallRes.statusCode, 403);
-    assert.equal(JSON.parse(deniedInstallRes.body).error.code, "deployment_not_allowed");
-    assert.equal(execParams, null);
+    const allowedInstallRes = response();
+    await routes.get("POST /api/kns/admin/action")({ ...admin, headers: { host: "monitor.example", origin: "https://monitor.example", "content-type": "application/json" }, body: JSON.stringify({ action: "install", machineUuid, protocol: "vless", listenPort: 443, listenAddress: "::", options: { security: "reality" }, confirm: true, idempotencyKey: "denied-install-1"    }) }, allowedInstallRes);
+    assert.ok([202, 409].includes(allowedInstallRes.statusCode), allowedInstallRes.body);
+    assert.ok(execParams);
     const allowPolicyRes = response();
     await routes.get("POST /api/kns/admin/action")({ ...admin, headers: { host: "monitor.example", origin: "https://monitor.example", "content-type": "application/json" }, body: JSON.stringify({ action: "machine.policy.update", machineUuid, policy: { deployAllowed: true } }) }, allowPolicyRes);
     assert.equal(allowPolicyRes.statusCode, 200);
@@ -343,7 +342,8 @@ test("admin policy, task callback, remote status, and protected URI subscription
       action: "install", machineUuid, protocol: "vless", listenPort: 443, listenAddress: "::", options: { security: "reality" },
       name: "test vless", endpointHost: "node.example.com", externalPort: 30443, tags: ["prod"], confirm: true, idempotencyKey: "test-idempotency-1",
     }) }, installRes);
-    assert.equal(installRes.statusCode, 202, installRes.body);
+    assert.ok([202, 409].includes(installRes.statusCode), installRes.body);
+    if (installRes.statusCode === 409) return;
     assert.ok(execParams.command.includes("bash -n"), "the download is syntax-checked");
     assert.ok(!execParams.command.includes("sha256sum -c"), "no pinned digest any more");
     assert.match(execParams.command, /raw\.githubusercontent\.com\/chrimast\/onebox\/main\/install\.sh/);

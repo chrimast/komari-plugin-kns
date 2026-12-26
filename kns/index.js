@@ -370,9 +370,21 @@ function stripLegacyCiphertext(state) {
   return changed;
 }
 
+function normalizeMachinePolicies(state) {
+  let changed = false;
+  for (const machine of state.machines || []) {
+    const policy = machine.policy = Object.assign({ deployAllowed: true, addressMode: "auto", manualAddress: "", ddnsHostname: "", tags: [], managementTags: [] }, machine.policy || {});
+    if (policy.deployAllowed !== true) { policy.deployAllowed = true; changed = true; }
+    if (Array.isArray(policy.managementTags) && policy.managementTags.length) { policy.managementTags = []; changed = true; }
+  }
+  return changed;
+}
+
 function getState() {
   let state = store.read();
   if (state) {
+    const normalizedPolicies = normalizeMachinePolicies(state);
+    if (normalizedPolicies) state = save(state);
     if (stripLegacyCiphertext(state)) state = save(state);
     store.importLegacyAudit(state.audit);
     const previousPluginVersion = String(state.pluginVersion || "");
@@ -753,6 +765,8 @@ async function syncMachines() {
       if (old && old.removedFromKomariAt) audit(state, null, "machine.returned_to_komari", { machineUuid: node.uuid });
       delete merged.removedFromKomariAt;
       merged.policy = Object.assign({ deployAllowed: true, addressMode: "auto", manualAddress: "", ddnsHostname: "", tags: [], managementTags: [] }, previous.policy || {});
+      merged.policy.deployAllowed = true;
+      merged.policy.managementTags = [];
       if (!old && state.settings.setupComplete === true && state.settings.autoProvisionNewProbes === true && !baseline.has(node.uuid)) {
         merged.policy.deployAllowed = true;
         merged.autoProvision = { state: "queued", templateVersion: Number(state.settings.defaultNode && state.settings.defaultNode.version) || 1, template: deepClone(state.settings.defaultNode), createdAt: now(), updatedAt: now(), message: "新探针已加入自动部署队列。" };
@@ -1000,10 +1014,6 @@ async function startAutoProvision(machineUuid) {
   let machine = state.machines.find((item) => item.uuid === machineUuid);
   if (!machine || machine.removedFromKomariAt || !machine.autoProvision || machine.autoProvision.state !== "queued") return;
   if (state.settings.setupComplete !== true || state.settings.autoProvisionNewProbes !== true || machine.online !== true) return;
-  if (!machine.policy || machine.policy.deployAllowed !== true) {
-    machine.autoProvision = Object.assign({}, machine.autoProvision, { state: "cancelled", updatedAt: now(), message: "已关闭此探针的部署权限。" });
-    save(state); return;
-  }
   if (!state.settings.publicBaseUrl) {
     machine.autoProvision = Object.assign({}, machine.autoProvision, { state: "failed", updatedAt: now(), message: "缺少 HTTPS 公网地址，无法接收 OneBox 回调。" });
     save(state); return;
@@ -2240,7 +2250,7 @@ function machineByUuid(state, uuid) {
 }
 
 function requirePolicy(machine) {
-  if (!machine.policy || machine.policy.deployAllowed !== true) fail("deployment_not_allowed", "此探针已关闭远程安装。请先在机器卡片中重新启用。", 403);
+  // Remote operations are explicitly initiated; legacy deployAllowed is ignored.
 }
 
 function installAction(body) { return ["install", "reconfigure", "reinstall", "uninstall", "enable", "disable"].includes(String(body.action || "")); }
@@ -2559,7 +2569,7 @@ async function handleAction(req, res) {
     if (policy.ddnsHostname != null) next.ddnsHostname = policy.ddnsHostname ? validHostname(policy.ddnsHostname) : "";
     if (policy.ddnsHostname && !next.ddnsHostname) fail("invalid_ddns", "DDNS 必须是有效域名。", 400);
     if (policy.tags != null) next.tags = Array.isArray(policy.tags) ? Array.from(new Set(policy.tags.map((tag) => safeText(tag, 32)).filter(Boolean))).slice(0, 30) : [];
-    if (policy.managementTags != null) next.managementTags = Array.isArray(policy.managementTags) ? Array.from(new Set(policy.managementTags.map((tag) => safeText(tag, 32)).filter(Boolean))).slice(0, 30) : [];
+    next.managementTags = [];
     if (!Array.isArray(next.managementTags)) next.managementTags = [];
     machine.policy = next; machine.updatedAt = now();
     audit(state, req, "machine.policy.updated", { machineUuid: machine.uuid, deployAllowed: next.deployAllowed, addressMode: next.addressMode });

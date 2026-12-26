@@ -145,8 +145,7 @@ test("machine-centered admin browser acceptance with isolated API fixtures", { s
   assert.ok(bounds.x >= 0 && bounds.x + bounds.width <= 360);
   await page.keyboard.press("Escape");
   await page.locator('[data-panel="machines"]').click();
-  await page.locator("#homeMachineSearch").fill("no-match");
-  await page.getByText("没有匹配的机器。", { exact: true }).waitFor();
+  assert.equal(await page.locator("#homeMachineSearch").count(), 0);
   assert.deepEqual(errors, []);
 });
 
@@ -182,9 +181,7 @@ test("install drawer keeps a long machine list usable and protects its draft", {
   const list = await page.locator("#installMachines").evaluate((element) => ({ height: element.clientHeight, scroll: element.scrollHeight }));
   assert.ok(list.height <= 360 && list.scroll > list.height, "the list scrolls within the drawer");
   assert.equal(await page.locator("#deployNext").isVisible(), true);
-  await page.locator("#installMachineSearch").fill("Machine 39");
-  await page.locator("#installMachines .machine-select-card").click();
-  await page.locator("#installMachineSearch").fill("");
+  await page.locator('[data-machine-select][value="machine-39"]').check();
   assert.equal(await page.locator('[data-machine-select][value="machine-39"]').isChecked(), true);
   await page.keyboard.press("Escape");
   await page.locator("#operationDialog").waitFor({ state: "visible" });

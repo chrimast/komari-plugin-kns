@@ -341,7 +341,7 @@ test("ensureInstance refuses a cross-machine callback instead of overwriting own
   assert.equal(state.instances[0].name, "owned-by-a");
 });
 
-test("unchanged machine sync does not bump revision", async (t) => {
+test("unchanged machine sync normalizes legacy policies once without repeated revision bumps", async (t) => {
   const machineUuid = "123e4567-e89b-42d3-a456-426614174000";
   const { api, store } = runtime(t, {
     call: async (method) => {
@@ -355,7 +355,11 @@ test("unchanged machine sync does not bump revision", async (t) => {
   store.write(state);
   const revision = store.read().revision;
   await api.syncMachines();
-  assert.equal(store.read().revision, revision);
+  const normalizedRevision = store.read().revision;
+  assert.equal(normalizedRevision, revision + 1);
+  assert.equal(store.read().machines[0].policy.deployAllowed, true);
+  await api.syncMachines();
+  assert.equal(store.read().revision, normalizedRevision);
 });
 
 function tokenLifecycle(t) {

@@ -488,10 +488,6 @@
       <div class="profile-drawer-body install-drawer-body">
       <div class="wizard-progress"><span data-deploy-progress="1">1. 选择机器</span><span data-deploy-progress="2">2. 选择协议</span><span data-deploy-progress="3">3. 确认并下发</span></div>
       <section id="deployStep1" class="deploy-steps">
-        <div class="install-machine-toolbar">
-          <label class="machine-search">查找机器<input id="installMachineSearch" type="search" placeholder="机器名称或 UUID"></label>
-          <label class="machine-unmanaged-toggle"><input id="onlyAllowedMachines" type="checkbox" checked>仅显示已授权安装的在线机器</label>
-        </div>
         <div class="install-selection-bar">
           <span id="installSelectionSummary" class="small muted">尚未选择机器</span>
           <div class="actions"><button id="selectAllInstallMachines" class="secondary" type="button">全选当前结果</button><button id="clearInstallMachines" class="secondary" type="button">清空</button></div>
@@ -530,18 +526,16 @@
     <div class="card">
       <div class="hero"><div><h2>机器与节点</h2><p class="muted">按 Komari 服务器列表顺序展示。可按区域、虚拟化类型、在线状态、OneBox 检测结果和协议筛选，也可切换卡片密度。虚拟化类型读取 Komari 探针上报，未上报时显示“虚拟化未识别”。</p></div><div class="actions"><button id="scanAndClaimAll" type="button">一键扫描并接管</button><button id="export" class="secondary">导出加密备份</button></div></div>
       <div class="machine-toolbar">
-        <label class="machine-search">查找机器<input id="homeMachineSearch" type="search" placeholder="名称、地址或 UUID" data-no-draft="true"></label>
         <div class="filter-field"><span class="filter-label">区域</span><div class="filter-select" data-filter-for="machineRegionFilter"><select id="machineRegionFilter" class="filter-native" tabindex="-1" aria-hidden="true"><option value="all">全部区域</option></select><button type="button" class="filter-trigger" aria-haspopup="listbox" aria-expanded="false"><span class="filter-value">全部区域</span><svg class="filter-caret" viewBox="0 0 24 24" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></button><div class="filter-menu" role="listbox" hidden></div></div></div>
         <div class="filter-field"><span class="filter-label">虚拟化</span><div class="filter-select" data-filter-for="machineVirtualizationFilter"><select id="machineVirtualizationFilter" class="filter-native" tabindex="-1" aria-hidden="true"><option value="all">全部类型</option></select><button type="button" class="filter-trigger" aria-haspopup="listbox" aria-expanded="false"><span class="filter-value">全部类型</span><svg class="filter-caret" viewBox="0 0 24 24" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></button><div class="filter-menu" role="listbox" hidden></div></div></div>
         <div class="filter-field"><span class="filter-label">在线状态</span><div class="filter-select" data-filter-for="machineOnlineFilter"><select id="machineOnlineFilter" class="filter-native" tabindex="-1" aria-hidden="true"><option value="all">全部</option><option value="online">在线</option><option value="offline">离线</option><option value="unknown">未知</option></select><button type="button" class="filter-trigger" aria-haspopup="listbox" aria-expanded="false"><span class="filter-value">全部</span><svg class="filter-caret" viewBox="0 0 24 24" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></button><div class="filter-menu" role="listbox" hidden></div></div></div>
         <div class="filter-field"><span class="filter-label">OneBox 检测</span><div class="filter-select" data-filter-for="machineOneBoxFilter"><select id="machineOneBoxFilter" class="filter-native" tabindex="-1" aria-hidden="true"><option value="all">全部</option><option value="detected">检测到 OneBox</option><option value="none">扫描未发现入站</option><option value="unknown">未扫描或结果已过期</option></select><button type="button" class="filter-trigger" aria-haspopup="listbox" aria-expanded="false"><span class="filter-value">全部</span><svg class="filter-caret" viewBox="0 0 24 24" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></button><div class="filter-menu" role="listbox" hidden></div></div></div>
         <div class="filter-field"><span class="filter-label">协议</span><div class="filter-select" data-filter-for="machineProtocolFilter"><select id="machineProtocolFilter" class="filter-native" tabindex="-1" aria-hidden="true"><option value="all">全部协议</option></select><button type="button" class="filter-trigger" aria-haspopup="listbox" aria-expanded="false"><span class="filter-value">全部</span><svg class="filter-caret" viewBox="0 0 24 24" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></button><div class="filter-menu" role="listbox" hidden></div></div></div>
-        <label class="machine-unmanaged-toggle"><input id="showUnmanagedMachines" type="checkbox" data-no-draft="true">显示不纳管机器</label>
       </div>
       <p id="machineFilterSummary" class="small muted" aria-live="polite"></p>
       <details class="machine-advanced"><summary>批量扫描与机器同步</summary><div class="actions"><button id="selectOnlineScans" class="secondary">全选在线机器</button><button id="clearScanSelection" class="secondary">清空选择</button><button id="scanLegacySelected" class="secondary">扫描所选机器已有节点</button><button id="reloadMachines" class="secondary">立即同步 Komari 机器</button></div><p id="scanBatchStatus" class="status small muted" role="status">KNS 每 15 秒自动同步 Komari 机器清单；删除或重新接入的机器会自动更新。此按钮可立即同步。只读扫描不会安装、修改或卸载节点。</p></details>
       <p id="batchClaimStatus" class="status muted" role="status"></p><div id="batchClaimResults" class="result-list"></div>
-      <p class="small muted">“不纳管”机器默认隐藏。OneBox 检测状态来自最近 30 分钟的只读扫描；未扫描或结果过期不代表机器没有安装 OneBox。</p>
+      <p class="small muted">OneBox 检测状态来自最近 30 分钟的只读扫描；未扫描或结果过期不代表机器没有安装 OneBox。</p>
       <div id="machineRows" class="machine-list"><p class="muted empty-state">正在读取机器…</p></div>
     </div>
   </section>
@@ -802,7 +796,7 @@
     if (["publicBaseUrl","subconverterUrl","converterTarget","privateSite"].includes(target.id)) return "settings:connection";
     if (["defaultNodeProtocol","defaultNodePort","defaultNodeAddress","autoProvisionEnabled"].includes(target.id) || target.closest("#defaultNodeOptions")) return "settings:defaults";
     if (["setupPublicBaseUrl","setupDefaultProtocol","setupDefaultPort","setupDefaultAddress","setupAutoProvision","setupAutoProvisionConfirm"].includes(target.id) || target.closest("#setupDefaultOptions")) return "setup";
-    if (["installMachines","installMachineSearch","onlyAllowedMachines","protocolOptions","instanceName","listenAddress","entryMode","endpointHost","instanceTags"].includes(target.id) || target.matches("[data-protocol-select],[data-protocol-port],[data-protocol-sni],[data-protocol-method],[data-protocol-external-port],[data-protocol-option]")) return "deploy";
+    if (["installMachines","protocolOptions","instanceName","listenAddress","entryMode","endpointHost","instanceTags"].includes(target.id) || target.matches("[data-protocol-select],[data-protocol-port],[data-protocol-sni],[data-protocol-method],[data-protocol-external-port],[data-protocol-option]")) return "deploy";
     return "";
   }
   document.addEventListener("input", (event) => {
@@ -1509,13 +1503,12 @@
 
   async function updatePolicy(uuid, row) {
     const machine = state.machines.find((item) => item.uuid === uuid);
-    const deployAllowed = row.querySelector("[data-policy=deploy]").checked;
+
     const addressMode = row.querySelector("[data-policy=mode]").value;
     const manualAddress = row.querySelector("[data-policy=manual]").value.trim();
     const ddnsHostname = row.querySelector("[data-policy=ddns]").value.trim();
     const tags = row.querySelector("[data-policy=tags]").value.split(",").map((x) => x.trim()).filter(Boolean);
-    const managementTags = Array.from(new Set([...(machine.policy&&machine.policy.managementTags||[]).filter((tag)=>tag!=="不纳管"),...(row.querySelector("[data-policy=unmanaged]").checked?["不纳管"]:[])]));
-    const body = { action:"machine.policy.update", machineUuid:uuid, policy:{ deployAllowed,addressMode,manualAddress,ddnsHostname,tags,managementTags } };
+    const body = { action:"machine.policy.update", machineUuid:uuid, policy:{ addressMode,manualAddress,ddnsHostname,tags } };
     try {
       setMachineStatus(uuid,"正在保存机器设置…");
       await postAction(body, "machine:"+uuid);
@@ -1527,14 +1520,14 @@
         const current=latestMachine&&latestMachine.policy||{};
         const addressModes={auto:"自动选择",ipv4:"IPv4",ipv6:"IPv6",dual:"双栈"};
         const describe=(policy)=>[
-          "远程安装："+(policy.deployAllowed?"允许":"关闭"),
+
           "网络方式："+(addressModes[policy.addressMode]||"自动选择"),
           "公网地址："+(policy.manualAddress||"使用 Komari 地址"),
           "DDNS："+(policy.ddnsHostname||"未设置"),
           "标签："+((policy.tags||[]).join("、")||"无"),
-          "纳管状态："+((policy.managementTags||[]).includes("不纳管")?"不纳管":"正常管理"),
+
         ].join("\n");
-        const answer=await askOperation({title:"机器设置已更新",description:"保存期间后台数据发生了变化。请核对服务器当前设置与本页设置；确认后会基于此处展示的版本重新应用本页的机器设置；期间再次变化时仍会拒绝保存。\n\n服务器当前值：\n"+describe(current)+"\n\n本页设置：\n"+describe(body.policy),confirmLabel:"重新应用本页设置",danger:deployAllowed&&!current.deployAllowed});
+        const answer=await askOperation({title:"机器设置已更新",description:"保存期间后台数据发生了变化。请核对服务器当前设置与本页设置；确认后会基于此处展示的版本重新应用本页的机器设置；期间再次变化时仍会拒绝保存。\n\n服务器当前值：\n"+describe(current)+"\n\n本页设置：\n"+describe(body.policy),confirmLabel:"重新应用本页设置"});
         if(answer){
           try{
             await postAction(Object.assign({},body,latestMachine&&latestMachine.policyVersion?{expectedEditVersion:latestMachine.policyVersion}:{expectedRevision:confirmedRevision}),"machine:"+uuid);
@@ -1559,11 +1552,11 @@
     if(draftScopes.size){setStatus("globalStatus","请先保存或放弃未保存的设置，再开始安装。","error");return;}
     if($("installWizard").open)return;
     installWizardSession+=1;installWizardBusy=false;
-    $("installMachineSearch").value="";$("onlyAllowedMachines").checked=true;
+
     $("instanceName").value="";$("instanceTags").value="";$("listenAddress").value="::";$("entryMode").value="machine";$("endpointHost").value="";buildProtocolCards();
     installMachineSelection.clear();if(uuid)installMachineSelection.add(uuid);
     deploymentBatch=[];$("deployNext").disabled=false;$("installBatch").disabled=false;renderDeployStep(1);renderInstallMachineOptions();setStatus("installStatus","","muted");
-    $("installWizard").showModal();$("installMachineSearch").focus();
+    $("installWizard").showModal();
     if(uuid)void checkInstallMachine(uuid);
     const selected=$("installMachines").querySelector(".machine-select-card.selected");if(selected)selected.scrollIntoView({block:"nearest"});
   }
@@ -1592,7 +1585,7 @@
   async function discoverLegacyNodesBatch() {
     if(legacyScanRunning||batchClaimRunning)return;
     if(draftScopes.size)return setStatus("scanBatchStatus","请先保存或放弃草稿。","error");
-    const selected = state.machines.filter((machine) => !machine.removedFromKomariAt && legacyScanSelection.has(machine.uuid));
+    const selected = state.machines.filter((machine) => !machine.removedFromKomariAt && machine.online === true);
     if (!selected.length) { setStatus("scanBatchStatus", "先勾选一台或多台在线探针。", "error"); return; }
     if (selected.length > 100) { setStatus("scanBatchStatus", "每批最多扫描 100 台探针，请分批选择。", "error"); return; }
     const online = selected.filter((machine) => machine.online === true);
@@ -1648,10 +1641,9 @@
     if(draftScopes.size||installPlanRunning){setStatus("batchClaimStatus","请先保存草稿并等待其他安装计划结束。","error");return;}
     const all=state.machines.filter((machine)=>!machine.removedFromKomariAt);
     const offlineCount=all.filter((machine)=>machine.online!==true).length;
-    const unmanagedCount=all.filter((machine)=>machine.online===true&&(machine.policy&&machine.policy.managementTags||[]).includes("不纳管")).length;
-    const machines=all.filter((machine)=>machine.online===true&&!(machine.policy&&machine.policy.managementTags||[]).includes("不纳管"));
+    const machines=all.filter((machine)=>machine.online===true);
     if(!machines.length){setStatus("batchClaimStatus","没有可扫描的在线机器。","error");return;}
-    const confirmation=await askOperation({title:"批量扫描并接管",description:"将逐台扫描 "+machines.length+" 台在线且未标记为不纳管的机器，并接管扫描发现的所有受支持节点。跳过离线或状态未知 "+offlineCount+" 台、不纳管 "+unmanagedCount+" 台。接管会修改入站 tag，并重载对应 OneBox 服务；连接地址使用机器已有策略和节点监听端口。NAT 机器如需指定外部端口，请先单独设置或接管。失败或结果不确定的机器会停止继续接管。请保持页面打开，关闭后尚未提交的操作不会继续。",confirmLabel:"开始扫描并接管",danger:true});
+    const confirmation=await askOperation({title:"批量扫描并接管",description:"将逐台扫描 "+machines.length+" 台在线机器，并接管扫描发现的所有受支持节点。跳过离线或状态未知 "+offlineCount+" 台。接管会修改入站 tag，并重载对应 OneBox 服务；连接地址使用机器已有策略和节点监听端口。NAT 机器如需指定外部端口，请先单独设置或接管。失败或结果不确定的机器会停止继续接管。请保持页面打开，关闭后尚未提交的操作不会继续。",confirmLabel:"开始扫描并接管",danger:true});
     if(!confirmation)return;
     batchClaimRunning=true;$("scanAndClaimAll").disabled=true;$("scanLegacySelected").disabled=true;
     const results=$("batchClaimResults");results.replaceChildren();let claimed=0,failed=0,skipped=0,stopped=false;
@@ -1663,7 +1655,7 @@
         try{
           const latest=await request("/admin/state");latestServerSnapshot=latest;
           const current=(latest.machines||[]).find((item)=>item.uuid===original.uuid);
-          if(!current||current.online!==true||current.removedFromKomariAt||(current.policy&&current.policy.managementTags||[]).includes("不纳管")){skipped++;results.append(el("p",name+"：已离线、删除或设置为不纳管，已跳过。","small muted"));continue;}
+          if(!current||current.online!==true||current.removedFromKomariAt){skipped++;results.append(el("p",name+"：已离线或删除，已跳过。","small muted"));continue;}
           const scan=await postAction({action:"machine.discover",machineUuid:current.uuid,idempotencyKey:idempotencyKey()});
           if(!scan.ok||!scan.job||!scan.job.id)throw new Error(scan.job&&scan.job.message||"扫描未提交。");
           const scanned=await waitForBatchClaimJob(scan.job.id,name);
@@ -1692,7 +1684,7 @@
       }
     }finally{
       batchClaimRunning=false;$("scanAndClaimAll").disabled=false;$("scanLegacySelected").disabled=false;
-      await refresh();setStatus("batchClaimStatus",(stopped?"发现未保存草稿，已停止后续处理。":"批量处理结束：")+"已接管 "+claimed+" 个节点，处理时跳过 "+skipped+" 台，失败 "+failed+" 台；开始时跳过离线或未知 "+offlineCount+" 台、不纳管 "+unmanagedCount+" 台。请查看各机器结果。",failed||stopped?"error":"success");
+      await refresh();setStatus("batchClaimStatus",(stopped?"发现未保存草稿，已停止后续处理。":"批量处理结束：")+"已接管 "+claimed+" 个节点，处理时跳过 "+skipped+" 台，失败 "+failed+" 台；开始时跳过离线或未知 "+offlineCount+" 台。请查看各机器结果。",failed||stopped?"error":"success");
     }
   }
 
@@ -1745,8 +1737,8 @@
   function dispatchReviewCurrent(job){return !!(job.dispatchReview&&job.dispatchReview.state===job.state&&job.dispatchReview.taskId===job.taskId&&job.dispatchReview.jobUpdatedAt===job.updatedAt);}
   function machineUnconfirmedDispatches(machineUuid,snapshot){const current=snapshot||latestServerSnapshot||state;return (current.jobs||[]).filter((job)=>job.machineUuid===machineUuid&&(job.dispatchUncertain||['needs_reconcile','timed_out'].includes(job.state))&&!['machine.discover','instance.status'].includes(job.action)&&!['succeeded','cancelled'].includes(job.state)&&!(job.attentionAcknowledgedAt&&job.attentionAcknowledgedState===job.state)&&!dispatchReviewCurrent(job));}
   function machineHasUnconfirmedDispatch(machineUuid,snapshot){return machineUnconfirmedDispatches(machineUuid,snapshot).length>0;}
-  function machineInstallSelectable(machine){return !!machine&&!machine.removedFromKomariAt&&machine.online===true&&machine.policy&&machine.policy.deployAllowed===true;}
-  function machineInstallBlockReason(machine,snapshot){if(machine.removedFromKomariAt)return "机器已从 Komari 删除。";if(machine.online!==true)return "机器离线或状态未知。";if(!(machine.policy&&machine.policy.deployAllowed===true))return "此机器尚未授权远程安装。";if(machineHasUnconfirmedDispatch(machine.uuid,snapshot))return "旧任务仍无法确认；在此重新勾选机器会自动核查并显示原因。";return "";}
+  function machineInstallSelectable(machine){return !!machine&&!machine.removedFromKomariAt&&machine.online===true;}
+  function machineInstallBlockReason(machine,snapshot){if(machine.removedFromKomariAt)return "机器已从 Komari 删除。";if(machine.online!==true)return "机器离线或状态未知。";if(machineHasUnconfirmedDispatch(machine.uuid,snapshot))return "旧任务仍无法确认；在此重新勾选机器会自动核查并显示原因。";return "";}
   function machineInstallAllowed(machine,snapshot){return !machineInstallBlockReason(machine,snapshot);}
 
   function installCheckVersion(uuid,snapshot){return JSON.stringify((snapshot.jobs||[]).filter((job)=>job.machineUuid===uuid&&!["machine.discover","instance.status"].includes(job.action)).map((job)=>[job.id,job.state,job.updatedAt,job.taskId]).sort((a,b)=>a[0].localeCompare(b[0])));}
@@ -1897,7 +1889,7 @@
   function renderMachines(){
     rememberMachineExpansion();
     const host=$("machineRows");host.replaceChildren();
-    const query=String($("homeMachineSearch").value||"").trim().toLowerCase();
+
     const onlineFilter=$("machineOnlineFilter").value;
     const oneBoxFilter=$("machineOneBoxFilter").value;
     const regionSelect=$("machineRegionFilter");
@@ -1908,7 +1900,7 @@
     const virtualizationOptions=knownVirtualizations.map((value)=>({value,label:machineVirtualizationLabel(value)}));
     if((state.machines||[]).some((machine)=>!String(machine.virtualization||"").trim()))virtualizationOptions.push({value:"__unknown__",label:"虚拟化未识别"});
     setMachineFilterOptions(virtualizationSelect,"全部类型",virtualizationOptions);
-    const showUnmanaged=$("showUnmanagedMachines").checked;
+
     const knownProtocols=Array.from(new Set((state.instances||[]).filter((item)=>!item.deletedAt).map((item)=>String(item.protocol||"").toLowerCase()).concat((state.machines||[]).flatMap((item)=>(item.discoveredNodes||[]).map((node)=>String(node.protocol||"").toLowerCase()))).filter(Boolean))).sort();
     const protocolSelect=$("machineProtocolFilter");
     const previousProtocol=protocolSelect.value;
@@ -1921,32 +1913,30 @@
     const virtualizationFilter=virtualizationSelect.value;
     // Keep Komari's `admin:listClients` order; filtering must not sort cards.
     const visibleMachines=state.machines.filter((machine)=>{
-      const policy=machine.policy||{};const unmanaged=(policy.managementTags||[]).includes("不纳管");
-      const hay=[machine.name,machine.uuid,machine.region,machineRegionLabel(machine.region),machine.os,machine.arch,machine.virtualization,machine.ipv4,machine.ipv6].join(" ").toLowerCase();
+
       const virtualization=String(machine.virtualization||"").trim().toLowerCase();
       const scanned=machineScanFresh(machine);const found=!!machine.runtimeStatus||(machine.discoveredNodes||[]).length>0;
       const oneBoxState=!scanned?"unknown":found?"detected":"none";
-      return !machine.removedFromKomariAt&&(showUnmanaged||!unmanaged||machine.uuid===machineFocusOverrideUuid)&&(!query||hay.includes(query))&&
+      return !machine.removedFromKomariAt&&
         (onlineFilter==="all"||(onlineFilter==="online"&&machine.online===true)||(onlineFilter==="offline"&&machine.online===false)||(onlineFilter==="unknown"&&machine.online==null))&&
         (oneBoxFilter==="all"||oneBoxFilter===oneBoxState)&&
         (regionFilter==="all"||String(machine.region||"").trim()===regionFilter)&&
         (virtualizationFilter==="all"||(virtualizationFilter==="__unknown__"?!virtualization:virtualization===virtualizationFilter))&&
         (protocolFilter==="all"||machineProtocols(machine).has(protocolFilter));
     });
-    $("machineFilterSummary").textContent="显示 "+visibleMachines.length+" / "+state.machines.length+" 台机器 · 顺序与 Komari 服务器列表一致"+(machineFocusOverrideUuid&&!showUnmanaged?" · 临时显示刚定位的不纳管机器":"");
+    $("machineFilterSummary").textContent="显示 "+visibleMachines.length+" / "+state.machines.length+" 台机器 · 顺序与 Komari 服务器列表一致";
     if(!visibleMachines.length){host.append(el("p",state.machines.length?"没有匹配的机器。":"Komari 中还没有已接入机器。","muted empty-state"));renderInstallMachineOptions();return;}
     for(const machine of visibleMachines){
       const removed=!!machine.removedFromKomariAt;const card=el("article",null,"machine-card");card.dataset.machineUuid=machine.uuid;if(removed)card.dataset.removed="true";
       const instances=state.instances.filter((instance)=>instance.machineUuid===machine.uuid&&!instance.deletedAt);
       const heading=el("div",null,"machine-heading");const titleBox=el("div");titleBox.append(el("h3",machine.name||machine.uuid),el("small",[machineRegionLabel(machine.region),machine.os,machine.arch].filter(Boolean).join(" · ")||machine.uuid,"muted small"));
-      const meta=el("div",null,"machine-meta");meta.append(el("span",machine.online===true?"在线":machine.online===false?"离线":"状态未知","pill "+(machine.online===true?"success":"muted")),el("span",instances.length+" 个节点","pill"),el("span",machineVirtualizationLabel(machine.virtualization),"pill"));if(removed)meta.append(el("span","Komari 已删除 · 远程停用","pill error"));const dispatchWarning=el("span","远程任务需核查","pill error");dispatchWarning.dataset.dispatchWarning="true";dispatchWarning.hidden=!machineHasUnconfirmedDispatch(machine.uuid);meta.append(dispatchWarning);if((machine.policy&&machine.policy.managementTags||[]).includes("不纳管"))meta.append(el("span","不纳管","pill"));
+      const meta=el("div",null,"machine-meta");meta.append(el("span",machine.online===true?"在线":machine.online===false?"离线":"状态未知","pill "+(machine.online===true?"success":"muted")),el("span",instances.length+" 个节点","pill"),el("span",machineVirtualizationLabel(machine.virtualization),"pill"));if(removed)meta.append(el("span","Komari 已删除 · 远程停用","pill error"));const dispatchWarning=el("span","远程任务需核查","pill error");dispatchWarning.dataset.dispatchWarning="true";dispatchWarning.hidden=!machineHasUnconfirmedDispatch(machine.uuid);meta.append(dispatchWarning);
       heading.append(titleBox,meta);card.append(heading);
       const addresses=[machine.ipv4&&"IPv4 "+machine.ipv4,machine.ipv6&&"IPv6 "+machine.ipv6].filter(Boolean);card.append(el("p",addresses.join(" · ")||"尚无可用连接地址","small muted"));
       const policy=machine.policy||{};
-      const install=actionButton("安装节点",()=>startInstallForMachine(machine.uuid));install.disabled=!machineInstallSelectable(machine)||state.settings.setupComplete!==true;install.title=machineInstallSelectable(machine)?"进入安装向导，自动只读核查后再确认安装":machine.online!==true?"机器当前离线或状态未知":"请先勾选并保存远程安装授权";
+        const install=actionButton("安装节点",()=>startInstallForMachine(machine.uuid));install.disabled=!machineInstallSelectable(machine)||state.settings.setupComplete!==true;install.title=machineInstallSelectable(machine)?"进入安装向导，自动只读核查后再确认安装":machine.online!==true?"机器当前离线或状态未知":"请先勾选并保存远程安装授权";
       const tools=el("div",null,"machine-tools");const scanButton=actionButton("扫描已有节点",()=>discoverLegacyNodes(machine));scanButton.disabled=removed||machine.online!==true;tools.append(install,scanButton);if(machine.autoProvision&&machine.autoProvision.state==="failed"){const retry=actionButton("重试自动安装",()=>retryAutoProvision(machine));retry.disabled=removed||machineHasUnconfirmedDispatch(machine.uuid);retry.title=machineHasUnconfirmedDispatch(machine.uuid)?"上一条远程命令结果未知，请先核查并处理任务提醒":"";tools.append(retry);}
-      const scanLabel=el("label","加入批量扫描");const scanCheck=document.createElement("input");scanCheck.type="checkbox";scanCheck.dataset.noDraft="true";scanCheck.checked=legacyScanSelection.has(machine.uuid);scanCheck.disabled=removed||machine.online!==true;scanCheck.addEventListener("change",()=>{if(scanCheck.checked)legacyScanSelection.add(machine.uuid);else legacyScanSelection.delete(machine.uuid);});scanLabel.prepend(scanCheck);tools.append(scanLabel);
-      const deployLabel=el("label","允许远程安装");deployLabel.title="开启权限不会自动安装；仍需管理员主动提交任务。";const deploy=document.createElement("input");deploy.type="checkbox";deploy.checked=policy.deployAllowed===true;deploy.disabled=removed;deploy.dataset.policy="deploy";deployLabel.prepend(deploy);const savePolicy=actionButton("保存机器设置",()=>updatePolicy(machine.uuid,card));savePolicy.disabled=removed;tools.append(deployLabel,savePolicy);if(removed)tools.append(el("small","该机器已从 Komari 删除，设置只读。","muted small"));
+      const savePolicy=actionButton("保存机器设置",()=>updatePolicy(machine.uuid,card));savePolicy.disabled=removed;tools.append(savePolicy);if(removed)tools.append(el("small","该机器已从 Komari 删除，设置只读。","muted small"));
       card.append(tools);
       const blockers=el("section",null,"discovery-summary");blockers.dataset.dispatchReview="true";blockers.hidden=true;card.append(blockers);
       const discovered=Array.isArray(machine.discoveredNodes)?machine.discoveredNodes:[];
@@ -1973,7 +1963,7 @@
       const manualLabel=el("label","公网 IP / 域名");const manual=document.createElement("input");manual.value=policy.manualAddress||"";manual.placeholder="留空使用 Komari 地址";manual.disabled=removed;manual.dataset.policy="manual";manualLabel.append(manual);controls.append(manualLabel);
       const ddnsLabel=el("label","DDNS 域名");const ddns=document.createElement("input");ddns.value=policy.ddnsHostname||"";ddns.placeholder="可选";ddns.disabled=removed;ddns.dataset.policy="ddns";ddnsLabel.append(ddns);controls.append(ddnsLabel);
       const tagsLabel=el("label","机器标签");const tags=document.createElement("input");tags.value=(policy.tags||[]).join(",");tags.placeholder="逗号分隔";tags.disabled=removed;tags.dataset.policy="tags";tagsLabel.append(tags);controls.append(tagsLabel);
-      const unmanagedLabel=el("label","不纳管机器");const unmanaged=document.createElement("input");unmanaged.type="checkbox";unmanaged.checked=(policy.managementTags||[]).includes("不纳管");unmanaged.disabled=removed;unmanaged.dataset.policy="unmanaged";unmanagedLabel.prepend(unmanaged);unmanagedLabel.append(el("small","默认从机器列表隐藏；适合暂不部署 OneBox 的机器。","small muted"));controls.append(unmanagedLabel);
+
       const policyPreview=el("p",null,"small notice");policyPreview.setAttribute("aria-live","polite");
       const updatePolicyPreview=()=>{const previewMachine=Object.assign({},machine,{policy:{addressMode:mode.value,manualAddress:manual.value.trim(),ddnsHostname:ddns.value.trim()}});const hosts=machineEndpointHosts(previewMachine);policyPreview.textContent="连接地址预览："+(hosts.length?hosts.map(formatEndpointHost).join(" / "):"所选地址族没有可用地址")+"。手动地址优先于 DDNS；保存后仍需等待同步及真实网络检测。";};
       for(const field of [mode,manual,ddns])field.addEventListener("input",updatePolicyPreview);updatePolicyPreview();
@@ -1988,15 +1978,14 @@
   function renderInstallMachineOptions(){
     const host=$("installMachines");const snapshot=latestServerSnapshot||state;if(!host||!snapshot)return;host.replaceChildren();
     renderInstallCheckIssues(snapshot);
-    const query=String($("installMachineSearch").value||"").trim().toLowerCase();const onlyAllowed=$("onlyAllowedMachines").checked;
-    const visible=snapshot.machines.filter((machine)=>{const hay=[machine.name,machine.uuid,machine.region,machineRegionLabel(machine.region),machine.os,machine.ipv4,machine.ipv6].join(" ").toLowerCase();return !machine.removedFromKomariAt&&(!query||hay.includes(query))&&(!onlyAllowed||machineInstallSelectable(machine));});
-    if(!visible.length){host.append(el("p",onlyAllowed?"当前没有已授权安装的在线机器。可取消勾选查看全部机器。":"没有符合搜索条件的机器。","notice small"));updateInstallSelectionSummary();return;}
+    const visible=snapshot.machines.filter((machine)=>!machine.removedFromKomariAt);
+    if(!visible.length){host.append(el("p","没有可用的机器。","notice small"));updateInstallSelectionSummary();return;}
     for(const machine of visible){
       const row=el("label",null,"machine-select-card");row.dataset.machineUuid=machine.uuid;
       const selected=installMachineSelection.has(machine.uuid);const check=installMachineChecks.get(machine.uuid);const ready=installCheckReady(machine.uuid,snapshot);
-      const checkbox=document.createElement("input");checkbox.type="checkbox";checkbox.value=machine.uuid;checkbox.checked=selected;checkbox.disabled=installPlanRunning||!machineInstallSelectable(machine);checkbox.dataset.machineSelect="true";checkbox.dataset.noDraft="true";
+      const checkbox=document.createElement("input");checkbox.type="checkbox";checkbox.value=machine.uuid;checkbox.checked=selected;checkbox.disabled=installPlanRunning||machine.online!==true;checkbox.dataset.machineSelect="true";checkbox.dataset.noDraft="true";
       const reason=machineInstallBlockReason(machine,snapshot);
-      const label=!machineInstallSelectable(machine)?(machine.online!==true?"离线/未知":"未授权安装"):check&&check.phase==="checking"?"正在核查":ready?"已核查":selected&&check&&check.phase==="error"?"核查未通过":machineHasUnconfirmedDispatch(machine.uuid,snapshot)?"勾选核查":"可选择";
+      const label=machine.online!==true?"离线/未知":check&&check.phase==="checking"?"正在核查":ready?"已核查":selected&&check&&check.phase==="error"?"核查未通过":machineHasUnconfirmedDispatch(machine.uuid,snapshot)?"勾选核查":"可选择";
       const kind=ready?"success":selected&&check&&check.phase==="error"?"error":"muted";
       const status=el("span",label,"pill "+kind);if(reason)status.title=reason;
       const meta=[machineRegionLabel(machine.region),machine.os,machine.ipv4||machine.ipv6].filter(Boolean).join(" · ");
@@ -2151,9 +2140,9 @@
     if(!machine)return false;
     if(draftScopes.size){setStatus("globalStatus","请先保存或放弃未保存设置，再查看机器。","muted");return false;}
     if(!$("machines").classList.contains("active"))document.querySelector('[data-panel="machines"]').click();
-    $("homeMachineSearch").value="";
+
     $("machineOnlineFilter").value="all";$("machineOneBoxFilter").value="all";$("machineProtocolFilter").value="all";$("machineRegionFilter").value="all";$("machineVirtualizationFilter").value="all";
-    machineFocusOverrideUuid=(machine.policy&&machine.policy.managementTags||[]).includes("不纳管")?uuid:"";
+    machineFocusOverrideUuid="";
     if(!draftScopes.size)renderMachines();
     const card=document.querySelector('.machine-card[data-machine-uuid="'+CSS.escape(uuid)+'"]');
     if(card){
@@ -2601,8 +2590,7 @@
   $("scanAndClaimAll").addEventListener("click",scanAndClaimAll);
   $("reloadMachines").addEventListener("click",async()=>{if(draftScopes.size)return setStatus("scanBatchStatus","请先保存或放弃草稿。","error");try{await postAction({action:"machine.sync"});await refresh();setStatus("scanBatchStatus","Komari 机器已同步。","success");}catch(error){setStatus("scanBatchStatus",error.message,"error");}});
   $("refresh").addEventListener("click",refresh);
-  $("homeMachineSearch").addEventListener("input",()=>{if(draftScopes.size){setStatus("globalStatus","请先保存或放弃草稿，再筛选机器，避免丢失正在编辑的内容。","muted");return;}machineFocusOverrideUuid="";renderMachines();applySetupGate();});
-  for(const filter of [$("machineRegionFilter"),$("machineVirtualizationFilter"),$("machineOnlineFilter"),$("machineOneBoxFilter"),$("machineProtocolFilter"),$("showUnmanagedMachines")])filter.addEventListener("change",()=>{if(draftScopes.size){setStatus("globalStatus","请先保存或放弃草稿，再筛选机器。","muted");return;}machineFocusOverrideUuid="";renderMachines();applySetupGate();});
+  for(const filter of [$("machineRegionFilter"),$("machineVirtualizationFilter"),$("machineOnlineFilter"),$("machineOneBoxFilter"),$("machineProtocolFilter")])filter.addEventListener("change",()=>{if(draftScopes.size){setStatus("globalStatus","请先保存或放弃草稿，再筛选机器。","muted");return;}machineFocusOverrideUuid="";renderMachines();applySetupGate();});
   $("startInstall").addEventListener("click",()=>startInstallForMachine());
   $("manageSubscriptions").addEventListener("click",()=>document.querySelector('[data-panel="subscriptions"]').click());
   $("createHomeSubscriptionLink").addEventListener("click",createHomeSubscriptionLink);
@@ -2616,17 +2604,16 @@
   $("discardDrafts").addEventListener("click",async()=>{const answer=await askOperation({title:"放弃未保存草稿",description:"服务器数据不会变化。表单会重新载入最近一次成功刷新的状态。",confirmLabel:"放弃草稿",danger:true});if(!answer)return;draftScopes.clear();draftEditVersions.clear();setupDraftInitialized=false;draftConflict=null;updateDraftControls();if(latestServerSnapshot)state=latestServerSnapshot;render();await refresh();});
   $("compareConflict").addEventListener("click",safeRevisionConflictAction);
   $("auditOlder").addEventListener("click",loadOlderAudit);$("export").addEventListener("click",exportEncryptedBackup);$("exportState").addEventListener("click",exportEncryptedBackup);$("importBackup").addEventListener("click",importEncryptedBackup);
-  $("installMachineSearch").addEventListener("input",renderInstallMachineOptions);$("onlyAllowedMachines").addEventListener("change",renderInstallMachineOptions);
+
   $("selectAllInstallMachines").addEventListener("click",()=>{
     if(installPlanRunning)return;
-    const snapshot=latestServerSnapshot||state;const query=String($("installMachineSearch").value||"").trim().toLowerCase();
+    const snapshot=latestServerSnapshot||state;
     const maxBatch=Math.max(1,Math.min(10,Number(snapshot.settings.maxBatch)||10));
     if(state&&!draftScopes.has("deploy"))draftScopes.set("deploy",state.revision);updateDraftControls();
     const added=[];
     for(const machine of snapshot.machines){
       if(!machineInstallSelectable(machine)||installMachineSelection.has(machine.uuid))continue;
-      const hay=[machine.name,machine.uuid,machine.region,machineRegionLabel(machine.region),machine.os,machine.ipv4,machine.ipv6].join(" ").toLowerCase();
-      if(query&&!hay.includes(query))continue;
+
       if(installMachineSelection.size>=maxBatch){setStatus("installStatus","本次已选满 "+maxBatch+" 台，其余机器可分批安装。","muted");break;}
       installMachineSelection.add(machine.uuid);added.push(machine.uuid);
     }
