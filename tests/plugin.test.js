@@ -294,6 +294,12 @@ test("admin policy, task callback, remote status, and protected URI subscription
     await routes.get("POST /api/kns/admin/action")({ ...admin, headers: { host: "monitor.example", origin: "https://monitor.example", "content-type": "application/json" }, body: JSON.stringify({ action: "settings.defaults.update", defaultNode: { protocol: "vless", listenPort: 8443, listenAddress: "::" }, autoProvisionNewProbes: false }) }, disabledDefaultsRes);
     assert.equal(disabledDefaultsRes.statusCode, 200);
 
+    const unsupported = response();
+    await routes.get("POST /api/kns/admin/action")({ ...admin, headers: { host: "monitor.example", origin: "https://monitor.example", "content-type": "application/json" }, body: JSON.stringify({ action: "install", machineUuid, protocol: "tsubasa", listenPort: 443, listenAddress: "::", options: {}, confirm: true, idempotencyKey: "unsupported-install-1" }) }, unsupported);
+    assert.equal(unsupported.statusCode, 400);
+    assert.equal(JSON.parse(unsupported.body).error.code, "unsupported_protocol");
+    assert.equal(execParams, null);
+
     const denyPolicyRes = response();
     await routes.get("POST /api/kns/admin/action")({ ...admin, headers: { host: "monitor.example", origin: "https://monitor.example", "content-type": "application/json" }, body: JSON.stringify({ action: "machine.policy.update", machineUuid, policy: { deployAllowed: false } }) }, denyPolicyRes);
     assert.equal(denyPolicyRes.statusCode, 200);

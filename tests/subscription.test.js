@@ -459,3 +459,7 @@ test("vless-xhttp without encryption keeps encryption=none and omits extra when 
   assert.deepEqual(first.transport, { type: "xhttp", path: "/x", mode: "auto" });
   assert.equal(first.encryption, undefined);
 });
+
+test("unsupported subscription formats are rejected", () => {
+  assert.throws(() => buildSubscription({ instances: [] }, {}, "tsubasa", () => {}), /Unsupported subscription format/);
+});

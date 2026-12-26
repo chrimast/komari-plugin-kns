@@ -74,7 +74,7 @@ test("the default template validates engine, protocol and per-protocol options",
       [{ protocol: "vless-xhttp", listenPort: 443, options: { xhttpMode: "bogus" } }, "invalid_xhttp_mode"],
       [{ protocol: "vless-xhttp", listenPort: 443, options: { encryption: "none", encryptionAuth: "mlkem768" } }, "invalid_encryption_auth"],
       [{ protocol: "vless-xhttp", listenPort: 443, options: { paddingBytes: "900-100" } }, "invalid_padding_bytes"],
-      [{ protocol: "hysteria2", listenPort: 443, options: {} }, "sni_required"],
+      [{ protocol: "hysteria2", listenPort: 443, options: { sni: "not a host" } }, "invalid_sni"],
       [{ protocol: "anytls", listenPort: 443, options: { sni: "not a host" } }, "invalid_sni"],
       [{ protocol: "hysteria2", listenPort: 443, options: { sni: "www.example.com", obfs: "salamander" } }, "invalid_default_options"],
     ];

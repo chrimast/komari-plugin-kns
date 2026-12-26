@@ -224,6 +224,18 @@ test("preflight catches NAT conflicts across machines and equivalent IPv6 spelli
   assert.match(api.installPreflight(state, ["a"], [{ id: "vless", listenPort: 443, externalPort: 30443 }], net).join(), /公网地址/);
 });
 
+test("preflight catches UDP conflicts inside existing NAT ranges", () => {
+  const api = installContext(); const state = planFixture();
+  const net = { ...networkFixture(), nat: true, endpointHost: "shared.example" };
+  state.instances.push({
+    machineUuid: "other", protocol: "tuic",
+    listen: { port: 15300, endPort: 15307, transport: "udp" },
+    nat: { externalPort: 40000, publicHosts: ["shared.example"] },
+  });
+  const overlap = api.installPreflight(state, ["a"], [{ id: "hysteria2", listenPort: 15300, externalPort: 40005, options: {} }], net);
+  assert.match(overlap.join(), /公网地址、外部端口 40005/);
+});
+
 test("preflight blocks missing family, IPv4-only listener, stale machine and active runtime", () => {
   const api = installContext(); const state = planFixture(); const protocol = [{ id: "vless", listenPort: 443 }];
   state.machines[0].policy.addressMode = "ipv6"; state.machines[0].ipv6 = "";
@@ -900,4 +912,30 @@ test("the page has no independent theme switch and follows Komari only", () => {
   const stale = { "kns-v3-preview-appearance": "dark" };
   assert.equal(runEarlyTheme(source, { parentClass: "light", session: stale }).root.dataset.knsTheme, "light", "a preview left by an older version is ignored");
   assert.equal(runEarlyTheme(source, { parentClass: "dark", session: { "kns-v3-preview-appearance": "light" } }).root.dataset.knsTheme, "dark");
+});
+
+test("default Hysteria2 and AnyTLS templates allow automatic SNI", () => {
+  const api = vm.createContext({});
+  vm.runInContext(between("  function defaultNodeFieldSpecs(", "  function renderDefaultNodeFields("), api);
+  for (const protocol of ["hysteria2", "anytls"]) {
+    assert.ok(!api.defaultNodeFieldSpecs(protocol).find((field) => field.name === "sni").required);
+  }
+});
+
+test("existing UDP ranges reserve every occupied port", () => {
+  const api = installContext();
+  const occupied = api.listenPortOccupancy([{ machineUuid: "a", listen: { port: 443, endPort: 445, transport: "udp" } }], ["a"]);
+  assert.deepEqual([...occupied.udp], [443, 444, 445]);
+  assert.equal(occupied.tcp.size, 0);
+});
+
+test("admin catalog only offers supported protocols and allows automatic SNI", () => {
+  const api = installContext();
+  const catalog = vm.runInContext("protocolCatalog", api);
+  assert.deepEqual(Array.from(catalog, (item) => item.id).sort(), ["anytls", "hysteria2", "shadowsocks", "tuic", "vless", "vless-xhttp"]);
+  assert.equal(/tsubasa|yamabiko/i.test(source), false);
+  for (const protocol of ["hysteria2", "tuic", "anytls"]) {
+    const item = catalog.find((entry) => entry.id === protocol);
+    assert.equal(item.sniOptional, true, protocol + " must allow automatic SNI");
+  }
 });

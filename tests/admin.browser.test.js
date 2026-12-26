@@ -39,6 +39,11 @@ test("machine-centered admin browser acceptance with isolated API fixtures", { s
       const subscriptionUrls = { uri: "https://fixture.invalid/sub?token=synthetic-uri", "mihomo-full": "https://fixture.invalid/sub?token=synthetic-mihomo" };
       await route.fulfill({ status: 201, json: { subscriptionUrls, availableSubscriptionUrls: { ...subscriptionUrls, loon: "https://fixture.invalid/sub?format=loon&token=synthetic-loon", surge: "https://fixture.invalid/sub?format=surge&token=synthetic-quanx" } } }); return;
     }
+    if (body.action === "machine.install.check") {
+      const job = { id: "job-" + sent.length, machineUuid: body.machineUuid, action: body.action, state: "succeeded", message: "fixture check passed" };
+      state.jobs.unshift(job);
+      await route.fulfill({ status: 202, json: { ok: true, job } }); return;
+    }
     const job = { id: "job-" + sent.length, machineUuid: machine.uuid, instanceId: body.instanceId || "new-node", action: body.action, protocol: body.protocol, state: "dispatched", message: "fixture dispatch", batchId: body.batchId };
     state.jobs.unshift(job);
     await route.fulfill({ status: 202, json: body.action === "install.batch" ? { results: [{ machineUuid: machine.uuid, accepted: true, job }] } : { job } });
@@ -64,10 +69,16 @@ test("machine-centered admin browser acceptance with isolated API fixtures", { s
   await page.locator('[data-machine-uuid="machine-a"]').getByRole("button", { name: "安装节点", exact: true }).click();
   assert.equal(await page.locator("#installWizard").isVisible(), true);
   assert.equal(await page.locator('[data-machine-select][value="machine-a"]').isChecked(), true);
+  await page.waitForFunction(() => document.getElementById("installSelectionSummary").textContent.includes("已核查 1 台"));
   await page.locator("#deployNext").click();
   assert.equal(await page.locator('[data-protocol-port="vless"]').inputValue(), "444");
   await page.locator('[data-protocol-select][value="shadowsocks"]').check();
   assert.equal(await page.locator('[data-protocol-port="shadowsocks"]').inputValue(), "445");
+  await page.locator('[data-protocol-select][value="hysteria2"]').check();
+  assert.equal(await page.locator('[data-protocol-sni="hysteria2"]').evaluate((field) => field.required), false, "Hysteria2 SNI stays optional for automatic selection");
+  assert.equal(await page.locator('[data-protocol-port="hysteria2"]').inputValue(), "443");
+  await page.locator('[data-protocol-select][value="hysteria2"]').uncheck();
+  assert.equal(await page.locator('[data-protocol-select][value="tsubasa"]').count(), 0);
   await page.locator("#entryMode").selectOption("nat");
   await page.locator("#endpointHost").fill("shared.example");
   await page.locator('[data-protocol-external-port="vless"]').fill("30443");
@@ -153,7 +164,16 @@ test("install drawer keeps a long machine list usable and protects its draft", {
   const page = await browser.newPage({ viewport: { width: 390, height: 700 } });
   const machines = Array.from({ length: 40 }, (_, index) => ({ uuid: "machine-" + index, name: "Machine " + index, online: true, ipv4: "8.8.8.8", policy: { deployAllowed: true, addressMode: "ipv4" } }));
   const state = { revision: 1, settings: { setupComplete: true, defaultNode: { listenPort: 443 } }, machines, instances: [], jobs: [], profiles: [], audit: [], backups: [] };
-  await page.route("**/api/kns/**", (route) => route.fulfill({ json: state }));
+  await page.route("**/api/kns/**", async (route) => {
+    if (route.request().method() === "GET") return route.fulfill({ json: state });
+    const body = route.request().postDataJSON();
+    if (body.action === "machine.install.check") {
+      const job = { id: "check-" + body.machineUuid, machineUuid: body.machineUuid, action: body.action, state: "succeeded", message: "fixture check passed" };
+      state.jobs.unshift(job);
+      return route.fulfill({ status: 202, json: { ok: true, job } });
+    }
+    return route.fulfill({ json: { ok: true } });
+  });
   await page.goto(`http://127.0.0.1:${server.address().port}/`);
   await page.waitForFunction(() => document.getElementById("globalStatus").textContent.includes("刷新成功"));
   await page.locator("#startInstall").click();
@@ -258,11 +278,16 @@ test("subscription drawer creates, edits and protects unsaved changes", { skip: 
   await page.getByRole('button', { name: '编辑订阅' }).click();
   assert.equal(await page.locator('#profileName').inputValue(), '已有订阅');
   await page.locator('#profileName').fill('修改后的订阅');
+  await page.locator('.format-list input[value="surge"]').check();
+  await page.locator('[data-profile-choice-filter="-protocols"] summary').click();
+  await page.getByRole('checkbox', { name: 'AnyTLS', exact: true }).check();
   await page.locator('#createProfile').click();
   await page.locator('#profileDrawer').waitFor({ state: 'hidden' });
   assert.equal(sent.at(-1).action, 'profile.update');
   assert.equal(sent.at(-1).profileId, 'p1');
   assert.equal(sent.at(-1).name, '修改后的订阅');
+  assert.deepEqual(sent.at(-1).formats, ['surge', 'uri']);
+  assert.deepEqual(sent.at(-1).protocols, ['anytls']);
   await page.setViewportSize({ width: 360, height: 700 });
   await page.locator('#openProfileDrawer').click();
   const bounds = await page.locator('#profileDrawer').boundingBox();
@@ -343,7 +368,7 @@ test("one-click batch scan only claims freshly scanned online machines", { skip:
   await page.goto(`http://127.0.0.1:${server.address().port}/`);
   await page.locator('[data-panel="machines"]').click();
   await page.locator('#scanAndClaimAll').click();
-  assert.match(await page.locator('#operationDescription').textContent(), /重载共享服务/);
+  assert.match(await page.locator('#operationDescription').textContent(), /重载对应 OneBox 服务/);
   await page.locator('#operationConfirm').click();
   await page.waitForFunction(() => document.querySelector('#batchClaimStatus').textContent.includes('批量处理结束'), { timeout: 15000 });
   assert.deepEqual(actions.map((item) => [item.action, item.machineUuid]), [["machine.discover", "online"], ["machine.import", "online"]]);

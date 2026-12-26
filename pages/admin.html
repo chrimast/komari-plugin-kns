@@ -555,7 +555,7 @@
       <h2 id="setupTitle">首次配置</h2>
       <div class="wizard-progress"><span data-setup-progress="1">1. 连接地址</span><span data-setup-progress="2">2. 默认模板与授权</span><span data-setup-progress="3">3. 核对并完成</span></div>
       <section id="setupStep1" class="setup-steps"><label>机器可访问的 Komari HTTPS 地址<input id="setupPublicBaseUrl" type="url" placeholder="https://komari.example.com" required></label><p class="small muted">填写机器可以访问的地址，不要使用浏览器本机地址。格式检查不代表探针已验证可达。</p></section>
-      <section id="setupStep2" class="setup-steps" hidden><div class="grid"><label>默认协议<select id="setupDefaultProtocol"><option value="vless">VLESS + Reality（sing-box）</option><option value="vless-xhttp">VLESS XHTTP Reality（sing-box）</option><option value="hysteria2">Hysteria2（sing-box）</option><option value="anytls">AnyTLS（sing-box）</option></select></label><label>默认监听端口<input id="setupDefaultPort" type="number" min="1" max="65535" placeholder="留空 = 每台随机高位端口"></label><label>服务监听地址<select id="setupDefaultAddress"><option value="::">双栈通配 ::</option><option value="0.0.0.0">IPv4 通配 0.0.0.0</option></select></label></div><div id="setupDefaultOptions" class="grid"></div><p class="small muted">新增节点统一使用 MiChongs sing-box。Reality 的 SNI 留空由节点自动优选；Hysteria2 与 AnyTLS 需填写 SNI。模板只影响之后的新探针，既有节点不变。</p><label><input id="setupAutoProvision" type="checkbox">之后首次发现的新探针自动部署默认节点</label><p class="notice small">开启后会在新探针上运行OneBox 安装器，可能修改代理配置与防火墙。首次同步的已有探针只建立基线，不会批量安装。</p><label id="setupAutoProvisionConfirmLabel" hidden><input id="setupAutoProvisionConfirm" type="checkbox">我明确授权之后新发现的探针自动运行安装任务</label></section>
+      <section id="setupStep2" class="setup-steps" hidden><div class="grid"><label>默认协议<select id="setupDefaultProtocol"><option value="vless">VLESS + Reality（sing-box）</option><option value="vless-xhttp">VLESS XHTTP Reality（sing-box）</option><option value="hysteria2">Hysteria2（sing-box）</option><option value="anytls">AnyTLS（sing-box）</option></select></label><label>默认监听端口<input id="setupDefaultPort" type="number" min="1" max="65535" placeholder="留空 = 每台随机高位端口"></label><label>服务监听地址<select id="setupDefaultAddress"><option value="::">双栈通配 ::</option><option value="0.0.0.0">IPv4 通配 0.0.0.0</option></select></label></div><div id="setupDefaultOptions" class="grid"></div><p class="small muted">新增节点统一使用 MiChongs sing-box。Reality、Hysteria2 与 AnyTLS 的 SNI 留空由节点自动优选。模板只影响之后的新探针，既有节点不变。</p><label><input id="setupAutoProvision" type="checkbox">之后首次发现的新探针自动部署默认节点</label><p class="notice small">开启后会在新探针上运行OneBox 安装器，可能修改代理配置与防火墙。首次同步的已有探针只建立基线，不会批量安装。</p><label id="setupAutoProvisionConfirmLabel" hidden><input id="setupAutoProvisionConfirm" type="checkbox">我明确授权之后新发现的探针自动运行安装任务</label></section>
       <section id="setupStep3" class="setup-steps" hidden><div id="setupReview" class="setup-summary"></div><p class="small muted">完成时先同步探针；同步失败会保留此表单并停止初始化。随后会创建默认订阅并显示链接；以后可在订阅页再次查看。</p></section>
       <p id="setupStatus" class="status muted" role="status"></p>
       <div class="actions"><button id="setupCancel" type="button" class="secondary">稍后配置</button><button id="setupBack" type="button" class="secondary" hidden>上一步</button><button id="setupNext" type="button">下一步</button><button id="setupComplete" type="submit" hidden>同步探针并创建默认订阅</button></div>
@@ -987,15 +987,15 @@
   const protocolCatalog = [
     {id:"vless",name:"VLESS Reality",transport:"TCP",needsSni:false},
     {id:"vless-xhttp",name:"VLESS XHTTP Reality",transport:"TCP",needsSni:false},
-    {id:"hysteria2",name:"Hysteria2",transport:"UDP",needsSni:true},
+    {id:"hysteria2",name:"Hysteria2",transport:"UDP",needsSni:true,sniOptional:true},
     {id:"shadowsocks",name:"Shadowsocks",transport:"TCP + UDP",needsSni:false},
-    {id:"tuic",name:"TUIC",transport:"UDP",needsSni:true},
-    {id:"anytls",name:"AnyTLS",transport:"TCP",needsSni:true}
+    {id:"tuic",name:"TUIC",transport:"UDP",needsSni:true,sniOptional:true},
+    {id:"anytls",name:"AnyTLS",transport:"TCP",needsSni:true,sniOptional:true}
   ];
   function protocolName(id){const item=protocolCatalog.find((entry)=>entry.id===id);return item?item.name:id;}
   function protocolTransport(id){const item=protocolCatalog.find((entry)=>entry.id===id);if(!item)return "tcp";return item.transport==="UDP"?"udp":item.transport==="TCP + UDP"?"tcp+udp":"tcp";}
   function transportsOverlap(left,right){const a=String(left||"tcp").toLowerCase();const b=String(right||"tcp").toLowerCase();return (a.includes("tcp")&&b.includes("tcp"))||(a.includes("udp")&&b.includes("udp"));}
-  function occupiedListenPorts(instances,machineIds,transport){const used=new Set();const allow=new Set(machineIds||[]);for(const instance of instances||[]){if(instance.deletedAt||!allow.has(instance.machineUuid))continue;const port=Number(instance.listen&&instance.listen.port);if(port&&(!transport||transportsOverlap(transport,instance.listen&&instance.listen.transport)))used.add(port);}return used;}
+  function occupiedListenPorts(instances,machineIds,transport){const used=new Set();const allow=new Set(machineIds||[]);for(const instance of instances||[]){if(instance.deletedAt||!allow.has(instance.machineUuid))continue;const port=Number(instance.listen&&instance.listen.port);if(port&&(!transport||transportsOverlap(transport,instance.listen&&instance.listen.transport))){const end=Math.min(65535,Number(instance.listen.endPort)||port);for(let p=port;p<=end;p++)used.add(p);}}return used;}
   function listenPortOccupancy(instances,machineIds){return {tcp:occupiedListenPorts(instances,machineIds,"tcp"),udp:occupiedListenPorts(instances,machineIds,"udp")};}
   function installInventory(snapshot){
     const found=[];
@@ -1051,6 +1051,7 @@
         if(id==="tuic"){options.congestionControl=value('[data-protocol-congestion="'+id+'"]')||"bbr";options.udpRelayMode=value('[data-protocol-udp-relay="'+id+'"]')||"native";}
       } else if(id==="shadowsocks"){
         options.method=value('[data-protocol-method="'+id+'"]')||"aes-128-gcm";
+
       }
       return {id,listenPort:Number(value('[data-protocol-port="'+id+'"]')),externalPort:Number(value('[data-protocol-external-port="'+id+'"]'))||undefined,sni:options.sni||"",method:options.method||"aes-128-gcm",options};
     });
@@ -1060,7 +1061,7 @@
     for(const spec of protocolCatalog){
       const card=el("article",null,"protocol-card");
       const choose=el("label");const checkbox=document.createElement("input");checkbox.type="checkbox";checkbox.value=spec.id;checkbox.dataset.protocolSelect="true";checkbox.checked=spec.id==="vless";
-      choose.append(checkbox,el("strong",spec.name));card.append(choose,el("small",spec.transport+(spec.needsSni?" · 需在高级参数中填写 TLS 名称（SNI）":" · 使用推荐默认值"),"muted small"));
+      choose.append(checkbox,el("strong",spec.name));card.append(choose,el("small",spec.transport+(spec.sniOptional?" · TLS 名称（SNI）留空自动优选":spec.needsSni?" · 需在高级参数中填写 TLS 名称（SNI）":" · 使用推荐默认值"),"muted small"));
       const fields=el("div",null,"protocol-fields");
       const portLabel=el("label","机器监听端口");const port=document.createElement("input");port.type="number";port.min="1";port.max="65535";port.value="443";port.required=true;port.dataset.protocolPort=spec.id;port.dataset.autoGenerated="true";portLabel.append(port);fields.append(portLabel);
       const advanced=el("details",null,"advanced-fields");const summary=el("summary","高级参数");advanced.append(summary);
@@ -1070,7 +1071,14 @@
       };
       const selectField=(values)=>{const select=document.createElement("select");for(const [value,text] of values){const option=el("option",text);option.value=value;select.append(option);}return select;};
       let sni=null;
-      if(spec.needsSni){const sniLabel=el("label","TLS 名称（SNI）");sni=document.createElement("input");sni.placeholder="node.example.com";sni.required=true;sni.dataset.protocolSni=spec.id;sniLabel.append(sni);advanced.append(sniLabel);}
+      if(spec.needsSni){
+        const sniLabel=el("label","TLS 名称（SNI，可选）");
+        sni=document.createElement("input");sni.placeholder="留空自动优选";
+        sni.required=!spec.sniOptional;sni.dataset.protocolSni=spec.id;
+        if(spec.sniOptional)sni.dataset.protocolSniOptional="true";
+        sniLabel.append(sni,el("small","留空由 OneBox 自动优选；也可手动填写。","small muted"));
+        advanced.append(sniLabel);
+      }
       if(spec.id==="shadowsocks"){
         const methodLabel=el("label","加密方法");const method=document.createElement("select");method.dataset.protocolMethod=spec.id;
         for(const [value,text] of [["aes-128-gcm","AES-128-GCM"],["aes-256-gcm","AES-256-GCM"],["chacha20-ietf-poly1305","ChaCha20-Poly1305"]]){const option=el("option",text);option.value=value;method.append(option);}methodLabel.append(method);advanced.append(methodLabel);
@@ -1108,7 +1116,7 @@
         const handshake=document.createElement("input");handshake.placeholder="留空使用 SNI";handshake.dataset.protocolHandshakeServer=spec.id;const handshakeLabel=addAdvanced("Reality 握手域名（可选）",handshake,"留空使用上面的 SNI。");
         const handshakePort=document.createElement("input");handshakePort.type="number";handshakePort.min="1";handshakePort.max="65535";handshakePort.value="443";handshakePort.dataset.protocolHandshakePort=spec.id;handshakePort.dataset.defaultValue="443";const handshakePortLabel=addAdvanced("握手端口",handshakePort);
         const syncSecurity=()=>{const reality=security.value==="reality";
-          if(sni){sni.required=!reality;sni.placeholder=reality?"留空自动优选":"node.example.com";const text=sni.parentElement&&sni.parentElement.firstChild;if(text&&text.nodeType===3)text.textContent=reality?"Reality SNI（可选）":"TLS 名称（SNI）";}
+          if(sni){const text=sni.parentElement&&sni.parentElement.firstChild;if(text&&text.nodeType===3)text.textContent=reality?"Reality SNI（可选）":"TLS 名称（SNI，可选）";}
           insecureLabel.hidden=reality;fpLabel.hidden=!reality;handshakeLabel.hidden=!reality;handshakePortLabel.hidden=!reality;refreshProtocolAdvanced();};
         security.addEventListener("change",syncSecurity);syncSecurity();
         if(spec.id==="anytls"){
@@ -1124,6 +1132,7 @@
         const cc=selectField([["bbr","bbr（推荐）"],["cubic","cubic"],["new_reno","new_reno"]]);cc.dataset.protocolCongestion=spec.id;addAdvanced("拥塞控制",cc);
         const relay=selectField([["native","native（推荐）"],["quic","quic"]]);relay.dataset.protocolUdpRelay=spec.id;addAdvanced("UDP Relay",relay);
       }
+
       const extLabel=el("label","公网外部端口（"+spec.transport+"）");extLabel.dataset.natField="true";const ext=document.createElement("input");ext.type="number";ext.min="1";ext.max="65535";ext.placeholder="默认与机器监听端口相同";ext.dataset.protocolExternalPort=spec.id;extLabel.append(ext);advanced.append(extLabel);
       const advancedSummary=el("small","使用 OneBox 默认参数","small muted protocol-advanced-summary");
       const syncAdvancedSummary=()=>{
@@ -1228,10 +1237,11 @@
       for(const protocol of protocols){
         const transport=protocolTransport(protocol.id);const port=protocol.listenPort;const external=protocol.externalPort||port;
         if(!Number.isInteger(port)||port<1||port>65535||!Number.isInteger(external)||external<1||external>65535){errors.push(protocolName(protocol.id)+"：端口必须在 1–65535 之间。");continue;}
-        if(instances.some((item)=>item.machineUuid===uuid&&Number(item.listen&&item.listen.port)===port&&transportsOverlap(transport,item.listen&&item.listen.transport)))errors.push(machine.name+" · "+protocolName(protocol.id)+"：监听端口 "+port+" 与已登记节点冲突。");
-        if(planned.some((item)=>item.uuid===uuid&&item.port===port&&transportsOverlap(transport,item.transport)))errors.push(machine.name+"：所选协议的监听端口冲突。");
-        const publicConflict=instances.some((item)=>Number(item.nat&&item.nat.externalPort)===external&&transportsOverlap(transport,item.listen&&item.listen.transport)&&((item.nat&&item.nat.publicHosts)||[item.nat&&item.nat.publicHost,item.endpoint&&item.endpoint.host]).filter(Boolean).some((host)=>hosts.includes(normalizedEndpointHost(host))));
-        const planConflict=planned.some((item)=>item.external===external&&transportsOverlap(transport,item.transport)&&item.hosts.some((host)=>hosts.includes(host)));
+        const inRange=(value,start,end)=>value>=start&&value<=end;
+        if(instances.some((item)=>item.machineUuid===uuid&&inRange(port,Number(item.listen&&item.listen.port),Number(item.listen&&item.listen.endPort||item.listen&&item.listen.port))&&transportsOverlap(transport,item.listen&&item.listen.transport)))errors.push(machine.name+" · "+protocolName(protocol.id)+"：监听端口 "+port+" 与已登记节点冲突。");
+        if(planned.some((item)=>item.uuid===uuid&&port===item.port&&transportsOverlap(transport,item.transport)))errors.push(machine.name+"：所选协议的监听端口冲突。");
+        const publicConflict=instances.some((item)=>{const otherStart=Number(item.nat&&item.nat.externalPort);if(!otherStart)return false;const otherListenStart=Number(item.listen&&item.listen.port||otherStart);const otherEnd=otherStart+Math.max(0,Number(item.listen&&item.listen.endPort||otherListenStart)-otherListenStart);return inRange(external,otherStart,otherEnd)&&transportsOverlap(transport,item.listen&&item.listen.transport)&&((item.nat&&item.nat.publicHosts)||[item.nat&&item.nat.publicHost,item.endpoint&&item.endpoint.host]).filter(Boolean).some((host)=>hosts.includes(normalizedEndpointHost(host)));});
+        const planConflict=planned.some((item)=>external===item.external&&transportsOverlap(transport,item.transport)&&item.hosts.some((host)=>hosts.includes(host)));
         if(publicConflict||planConflict)errors.push(machine.name+" · "+protocolName(protocol.id)+"：公网地址、外部端口 "+external+" 和传输方式重复，请分开配置 NAT 映射。");
         planned.push({uuid,port,external,transport,hosts});
       }
@@ -1303,7 +1313,7 @@
     const flow={name:"flow",label:"Vision 流控",choices:[["xtls-rprx-vision","xtls-rprx-vision"],["","不使用"]],def:"xtls-rprx-vision"};
     if(protocol==="vless")return [flow];
     if(protocol==="vless-xhttp")return [flow,{name:"xhttpMode",label:"XHTTP 模式",choices:[["auto","auto"],["packet-up","packet-up"],["stream-up","stream-up"],["stream-one","stream-one"]],def:"auto"},{name:"xhttpPath",label:"XHTTP 路径",placeholder:"留空则随机"},{name:"paddingBytes",label:"Padding 字节",placeholder:"N、MIN-MAX、off，留空为默认"},{name:"encryption",label:"VLESS Encryption",choices:[["native","native"],["xorpub","xorpub"],["random","random"],["none","none"]],def:"native"},{name:"encryptionAuth",label:"Encryption 认证",choices:[["x25519","x25519"],["mlkem768","mlkem768（链接很长）"]],def:"x25519"}];
-    return [{name:"sni",label:"TLS SNI",placeholder:"必填，例如 www.example.com",required:true}];
+    return [{name:"sni",label:"TLS SNI（可选）",placeholder:"留空自动优选"}];
   }
   function syncDefaultEncAuth(box){const enc=box.querySelector('[data-opt="encryption"]'),auth=box.querySelector('[data-opt="encryptionAuth"]');if(enc&&auth&&auth.parentNode)auth.parentNode.hidden=enc.value==="none";}
   function renderDefaultNodeFields(box,protocol,options){
@@ -1641,7 +1651,7 @@
     const unmanagedCount=all.filter((machine)=>machine.online===true&&(machine.policy&&machine.policy.managementTags||[]).includes("不纳管")).length;
     const machines=all.filter((machine)=>machine.online===true&&!(machine.policy&&machine.policy.managementTags||[]).includes("不纳管"));
     if(!machines.length){setStatus("batchClaimStatus","没有可扫描的在线机器。","error");return;}
-    const confirmation=await askOperation({title:"批量扫描并接管",description:"将逐台扫描 "+machines.length+" 台在线且未标记为不纳管的机器，并接管扫描发现的所有受支持节点。跳过离线或状态未知 "+offlineCount+" 台、不纳管 "+unmanagedCount+" 台。接管会修改入站 tag 并重载共享服务；连接地址使用机器已有策略和节点监听端口。NAT 机器如需指定外部端口，请先单独设置或接管。失败或结果不确定的机器会停止继续接管。请保持页面打开，关闭后尚未提交的操作不会继续。",confirmLabel:"开始扫描并接管",danger:true});
+    const confirmation=await askOperation({title:"批量扫描并接管",description:"将逐台扫描 "+machines.length+" 台在线且未标记为不纳管的机器，并接管扫描发现的所有受支持节点。跳过离线或状态未知 "+offlineCount+" 台、不纳管 "+unmanagedCount+" 台。接管会修改入站 tag，并重载对应 OneBox 服务；连接地址使用机器已有策略和节点监听端口。NAT 机器如需指定外部端口，请先单独设置或接管。失败或结果不确定的机器会停止继续接管。请保持页面打开，关闭后尚未提交的操作不会继续。",confirmLabel:"开始扫描并接管",danger:true});
     if(!confirmation)return;
     batchClaimRunning=true;$("scanAndClaimAll").disabled=true;$("scanLegacySelected").disabled=true;
     const results=$("batchClaimResults");results.replaceChildren();let claimed=0,failed=0,skipped=0,stopped=false;
@@ -1707,7 +1717,7 @@
     const existing=(state.instances||[]).find((instance)=>instance.machineUuid===machine.uuid&&instance.managedBy==="legacy_import"&&instance.legacyTag===node.tag&&!instance.deletedAt);
     const endpointHost=Object.prototype.hasOwnProperty.call(overrides,"endpointHost")?String(overrides.endpointHost||"").trim():String(existing&&existing.endpointOverride&&existing.endpointOverride.host||machine.policy&&machine.policy.manualAddress||"").trim();
     const externalPort=Object.prototype.hasOwnProperty.call(overrides,"externalPort")?String(overrides.externalPort||"").trim():String(existing&&existing.nat&&existing.nat.externalPort||"").trim();
-    const confirmation=await askOperation({title:"接管旧 OneBox 节点",description:"KNS 会保留节点协议、端口、凭据和 TLS 设置，把旧入站 tag 迁移为 KNS 专属 tag，并登记管理清单。配置会先校验，再重载节点所属的服务；同机其他节点可能短暂重连。若配置、重载或回调失败，OneBox 会尝试恢复原配置。",confirmLabel:"接管并启用管理",danger:true});
+    const confirmation=await askOperation({title:"接管旧 OneBox 节点",description:"KNS 会保留节点协议、端口、凭据和 TLS 设置，把旧节点 tag 迁移为 KNS 专属 tag，并登记管理清单。配置会先校验，再重载对应 OneBox 服务；共享 sing-box 同机其他节点可能短暂重连。若配置、重载或回调失败，OneBox 会尝试恢复原配置与服务状态。",confirmLabel:"接管并启用管理",danger:true});
     if(!confirmation)return;
     try {
       setMachineStatus(machine.uuid,"正在接管旧节点…");
@@ -1829,7 +1839,7 @@
     heading.append(title,meta);card.append(heading);
     const endpoint=instance.endpoint||{};const listen=instance.listen||{};const external=instance.nat&&instance.nat.externalPort||endpoint.port||listen.port||"?";
     const transportLabel=String(listen.transport||"TCP").toUpperCase();
-    const nodeLine=el("p",protocolName(instance.protocol)+" · "+(formatEndpointHost(endpoint.host)||"使用机器地址")+":"+external+"/"+transportLabel+" → "+formatEndpointHost(listen.address||"::")+":"+(listen.port||"?")+"/"+transportLabel,"small");card.append(nodeLine);
+    const listenRange=(listen.port||"?")+(Number(listen.endPort)>Number(listen.port)?"-"+listen.endPort:"");const nodeLine=el("p",protocolName(instance.protocol)+" · "+(formatEndpointHost(endpoint.host)||"使用机器地址")+":"+external+"/"+transportLabel+" → "+formatEndpointHost(listen.address||"::")+":"+listenRange+"/"+transportLabel,"small");card.append(nodeLine);
     if(instance.managedBy==="legacy_import")card.append(el("p","已导入旧版 OneBox 节点；点击接管后可在 KNS 中完整管理。","small muted"));
     const details=el("details",null,"small");const summary=el("summary","检测详情");details.append(summary,el("p","运行状态："+run+" · 远端核查："+(instance.remoteStatus&&instance.remoteStatus.checkedAt||"尚未核查"),"small muted"),el("p","连接检测："+health+" · 等级 "+((instance.health&&instance.health.level)||"未知")+" · "+((instance.health&&(instance.health.lastCheckedAt||instance.health.checkedAt||instance.health.updatedAt))||"无检测时间"),"small muted"),el("p","节点编号："+instance.id,"small muted"));
     card.append(details);
@@ -1946,8 +1956,8 @@
         if(legacyScanFailures.has(machine.uuid))resultBox.append(el("p","扫描提交失败："+legacyScanFailures.get(machine.uuid),"error small"));
         if(!scanFresh&&machine.discoveredAt){resultBox.append(el("p","扫描结果已过期，请重新扫描后再纳入管理。","small muted"));}
         else if(scanFresh&&!discovered.length)resultBox.append(el("p","最近扫描未发现可纳入的 OneBox 入站。","small muted"));
-        else if(scanFresh){resultBox.append(el("p","接管会将旧入站迁移到 KNS 管理，并短暂重载节点所属的服务。","small muted discovery-disclosure"));
-          for(const node of discovered){const imported=instances.find((instance)=>instance.managedBy==="legacy_import"&&instance.legacyTag===node.tag);const managed=instances.some((instance)=>instance.managedBy!=="legacy_import"&&instance.legacyTag===node.tag);const pending=state.jobs.some((job)=>job.action==="machine.import"&&job.machineUuid===machine.uuid&&job.legacyTag===node.tag&&["authorized","dispatched","running","verifying"].includes(job.state));const row=el("div",null,"result-item");row.append(el("strong",node.tag+" · "+protocolName(node.protocol)+(node.runtimeId==="onebox-xray"?" · Xray":" · sing-box"),"small"),el("p","端口 "+(node.listen&&node.listen.port||"未知")+" · "+(managed?"KNS 已接管":imported?"已导入，可接管":pending?"接管处理中":node.managed?"OneBox 已托管":node.importable?"可接管":"暂不支持"),"small muted"));if(node.importable&&!node.managed&&!managed&&!pending){const mapping=el("details",null,"advanced-fields");mapping.append(el("summary","自定义公网地址或 NAT 端口（可选）"));const mappingGrid=el("div",null,"grid");const endpointLabel=el("label","订阅对外地址");const endpointInput=document.createElement("input");endpointInput.dataset.importScope="machine-import:"+machine.uuid+":"+node.tag;endpointInput.value=imported&&imported.endpointOverride&&imported.endpointOverride.host||machine.policy&&machine.policy.manualAddress||"";endpointInput.placeholder="留空使用机器地址策略";endpointLabel.append(endpointInput);const externalLabel=el("label","NAT 外部端口");const externalInput=document.createElement("input");externalInput.dataset.importScope="machine-import:"+machine.uuid+":"+node.tag;externalInput.type="number";externalInput.min="1";externalInput.max="65535";externalInput.value=imported&&imported.nat&&imported.nat.externalPort||node.externalPort||node.nat&&node.nat.externalPort||"";externalInput.placeholder="留空使用监听端口 "+(node.listen&&node.listen.port||"");externalLabel.append(externalInput);mappingGrid.append(endpointLabel,externalLabel);mapping.append(mappingGrid);const include=actionButton(imported?"接管并启用完整管理":"接管并加入订阅",()=>importLegacyNode(machine,node,{endpointHost:endpointInput.value,externalPort:externalInput.value}));include.disabled=removed||!scanFresh||machine.online!==true||machineHasUnconfirmedDispatch(machine.uuid);if(machineHasUnconfirmedDispatch(machine.uuid))include.title="上一条远程命令结果未知，请先核查并处理任务提醒";row.append(mapping,include);}else if(!node.importable&&!node.managed&&!managed&&!pending)row.append(el("small",node.reason==="multiple_users"?"多用户节点暂不支持自动导入":"暂不支持："+node.reason,"muted small"));resultBox.append(row);}
+        else if(scanFresh){resultBox.append(el("p","接管会将旧入站迁移到 KNS 管理，并短暂重载对应 OneBox 服务。","small muted discovery-disclosure"));
+          for(const node of discovered){const imported=instances.find((instance)=>instance.managedBy==="legacy_import"&&instance.legacyTag===node.tag);const managed=instances.some((instance)=>instance.managedBy!=="legacy_import"&&instance.legacyTag===node.tag);const pending=state.jobs.some((job)=>job.action==="machine.import"&&job.machineUuid===machine.uuid&&job.legacyTag===node.tag&&["authorized","dispatched","running","verifying"].includes(job.state));const row=el("div",null,"result-item");const portRange=(node.listen&&node.listen.port||"未知")+(Number(node.listen&&node.listen.endPort)>Number(node.listen&&node.listen.port)?"-"+node.listen.endPort:"");row.append(el("strong",node.tag+" · "+protocolName(node.protocol)+(node.runtimeId==="onebox-xray"?" · Xray":" · sing-box"),"small"),el("p","端口 "+portRange+" · "+(managed?"KNS 已接管":imported?"已导入，可接管":pending?"接管处理中":node.managed?"OneBox 已托管":node.importable?"可接管":"暂不支持"),"small muted"));if(node.importable&&!node.managed&&!managed&&!pending){const mapping=el("details",null,"advanced-fields");mapping.append(el("summary","自定义公网地址或 NAT 端口（可选）"));const mappingGrid=el("div",null,"grid");const endpointLabel=el("label","订阅对外地址");const endpointInput=document.createElement("input");endpointInput.dataset.importScope="machine-import:"+machine.uuid+":"+node.tag;endpointInput.value=imported&&imported.endpointOverride&&imported.endpointOverride.host||machine.policy&&machine.policy.manualAddress||"";endpointInput.placeholder="留空使用机器地址策略";endpointLabel.append(endpointInput);const externalLabel=el("label","NAT 外部端口");const externalInput=document.createElement("input");externalInput.dataset.importScope="machine-import:"+machine.uuid+":"+node.tag;externalInput.type="number";externalInput.min="1";externalInput.max="65535";externalInput.value=imported&&imported.nat&&imported.nat.externalPort||node.externalPort||node.nat&&node.nat.externalPort||"";externalInput.placeholder="留空使用监听端口 "+(node.listen&&node.listen.port||"");externalLabel.append(externalInput);mappingGrid.append(endpointLabel,externalLabel);mapping.append(mappingGrid);const include=actionButton(imported?"接管并启用完整管理":"接管并加入订阅",()=>importLegacyNode(machine,node,{endpointHost:endpointInput.value,externalPort:externalInput.value}));include.disabled=removed||!scanFresh||machine.online!==true||machineHasUnconfirmedDispatch(machine.uuid);if(machineHasUnconfirmedDispatch(machine.uuid))include.title="上一条远程命令结果未知，请先核查并处理任务提醒";row.append(mapping,include);}else if(!node.importable&&!node.managed&&!managed&&!pending)row.append(el("small",node.reason==="multiple_users"?"多用户节点暂不支持自动导入":"暂不支持："+node.reason,"muted small"));resultBox.append(row);}
         }
         card.append(resultBox);
       }
@@ -2090,7 +2100,7 @@
     const externalPort=instance.nat&&instance.nat.externalPort||instance.endpointOverride&&instance.endpointOverride.port||"";
     const values=await askOperation({
       title:"设置连接入口 / NAT 端口",
-      description:"只更新订阅使用的公网地址和端口记录，不会修改 OneBox 监听配置。请在路由器或云网络中另行配置：公网地址:外部端口/"+String(instance.listen&&instance.listen.transport||"tcp").toUpperCase()+" → 机器监听地址:"+(instance.listen&&instance.listen.port||"?")+"/"+String(instance.listen&&instance.listen.transport||"tcp").toUpperCase()+"。KNS 不会创建转发或防火墙规则。",
+      description:"只更新订阅使用的公网地址和端口记录，不会修改 OneBox 监听配置。请在路由器或云网络中另行配置：公网地址:外部端口/"+String(instance.listen&&instance.listen.transport||"tcp").toUpperCase()+" → 机器监听地址:"+(instance.listen&&instance.listen.port||"?")+(Number(instance.listen&&instance.listen.endPort)>Number(instance.listen&&instance.listen.port)?"-"+instance.listen.endPort:"")+"/"+String(instance.listen&&instance.listen.transport||"tcp").toUpperCase()+"。"+(Number(instance.listen&&instance.listen.endPort)>Number(instance.listen&&instance.listen.port)?"配置了端口范围时，需要转发相同的连续端口范围。":"")+"KNS 不会创建转发或防火墙规则。",
       fields:[
         {name:"endpointHost",label:"订阅对外地址（留空跟随机器设置）",value:instance.endpointOverride&&instance.endpointOverride.host||"",placeholder:"公网 IPv4 / IPv6 / 域名"},
         {name:"externalPort",label:"公网外部端口（"+String(instance.listen&&instance.listen.transport||"tcp").toUpperCase()+"）",type:"number",value:String(externalPort),min:1,max:65535,placeholder:"留空使用机器监听端口 "+(instance.listen&&instance.listen.port||"")}
@@ -2108,13 +2118,15 @@
   async function reconfigureInstance(instance) {
     const fields=[{name:"listenPort",label:"新的服务监听端口",type:"number",value:String(instance.listen.port),required:true,min:1,max:65535}];
     const options=Object.assign({},instance.options||{});
-    if(["trojan","vmess","hysteria2","tuic","anytls"].includes(instance.protocol))fields.push({name:"sni",label:"TLS SNI",value:options.sni||instance.tls&&instance.tls.sni||"",hint:"Reality 的 SNI 留空由节点自动优选。"});
+    if(["trojan","vmess","hysteria2","tuic","anytls"].includes(instance.protocol))fields.push({name:"sni",label:"TLS SNI（可选）",value:options.sni||instance.tls&&instance.tls.sni||"",placeholder:"留空自动优选",hint:"留空由 OneBox 自动优选；也可手动填写。"});
     if(instance.protocol==="shadowsocks")fields.push({name:"method",label:"Shadowsocks 加密方法",type:"select",value:options.method||"aes-128-gcm",options:[["aes-128-gcm","AES-128-GCM"],["aes-256-gcm","AES-256-GCM"],["chacha20-ietf-poly1305","ChaCha20-Poly1305"]]});
+
     const values=await askOperation({title:"重配置节点",description:"监听地址与对外 Endpoint 分开保存。提交后只显示已受理状态，最终结果需要任务核验。",fields,confirmLabel:"提交重配置"});
     if(!values)return;
     if(["vless","vless-xhttp"].includes(instance.protocol))options.security="reality";
     if(["trojan","vmess","hysteria2","tuic","anytls"].includes(instance.protocol))options.sni=String(values.sni||"").trim();
     if(instance.protocol==="shadowsocks")options.method=values.method;
+
     try{const result=await postAction({action:"reconfigure",machineUuid:instance.machineUuid,instanceId:instance.id,protocol:instance.protocol,listenPort:Number(values.listenPort),listenAddress:instance.listen.address||"::",options,confirm:true,idempotencyKey:idempotencyKey()});setInstanceStatus(instance.id,"修改任务已提交；等待机器执行和结果核验。"+(result.job&&result.job.id?" 任务编号 "+result.job.id:""),"muted");await refresh();}catch(error){setInstanceStatus(instance.id,error.message,"error");}
   }
 

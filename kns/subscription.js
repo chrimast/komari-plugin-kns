@@ -399,6 +399,7 @@ function prepareSubscription(state, profile, decrypt) {
   const identities = [];
   const uris = [];
   const representedInstanceIds = new Set();
+  const nativeInstanceIds = new Set();
   const candidateCount = (state.instances || []).filter((instance) => instance.enabled && instance.publish !== false && !instance.deletedAt).length;
   const connectionFingerprints = new Set();
   for (const instance of selected) {
@@ -442,6 +443,7 @@ function prepareSubscription(state, profile, decrypt) {
         suffix: cleanLabel(instance.id || "node").slice(0, 40) + "-" + (family ? "IPv" + family : "host") + "-" + proxy.port,
       });
       representedInstanceIds.add(instance.id);
+      nativeInstanceIds.add(instance.id);
       const uri = encodeUri(proxy, copy);
       if (uri) uris.push(uri);
     }
@@ -465,7 +467,8 @@ function prepareSubscription(state, profile, decrypt) {
     } catch (_) {}
   }
   const skippedCount = Math.max(0, candidateCount - representedInstanceIds.size);
-  return { proxies: assignNativeNames(proxies, identities), uris, skippedCount };
+  const nativeSkippedCount = Math.max(0, candidateCount - nativeInstanceIds.size);
+  return { proxies: assignNativeNames(proxies, identities), uris, skippedCount, nativeSkippedCount, candidateCount };
 }
 
 function clientName(proxy) {
@@ -575,15 +578,21 @@ function base64UriList(uris) {
 // Mihomo, Stash and Loon have no AnyTLS + Reality; those nodes are counted as skipped there.
 const noAnytlsReality = (proxy) => !(proxy.type === "anytls" && proxy["reality-opts"]);
 
+function sssub(uris, total) {
+  const lines = uris.filter((uri) => uri.startsWith("ss://"));
+  return { body: lines.length ? Buffer.from(lines.join("\n") + "\n", "utf8").toString("base64") : "", contentType: "text/plain; charset=utf-8", successCount: lines.length, skipped: Math.max(0, Number(total || 0) - lines.length) };
+}
+
 function renderSubscription(prepared, format) {
   const { proxies, uris, skippedCount } = prepared;
-  const clientResult = (result) => ({ body: result.body, contentType: result.contentType, successCount: result.successCount, skippedCount: skippedCount + result.skipped });
+  const nativeSkippedCount = prepared.nativeSkippedCount == null ? skippedCount : prepared.nativeSkippedCount;
+  const clientResult = (result) => ({ body: result.body, contentType: result.contentType, successCount: result.successCount, skippedCount: nativeSkippedCount + result.skipped });
   switch (format) {
     case "uri": return { body: uris.join("\n") + (uris.length ? "\n" : ""), contentType: "text/plain; charset=utf-8", successCount: uris.length, skippedCount };
     case "mihomo-full":
     case "mihomo-provider": {
       const usable = proxies.filter(noAnytlsReality);
-      return { body: mihomo(usable, format === "mihomo-provider"), contentType: "application/yaml; charset=utf-8", successCount: usable.length, skippedCount: skippedCount + proxies.length - usable.length };
+      return { body: mihomo(usable, format === "mihomo-provider"), contentType: "application/yaml; charset=utf-8", successCount: usable.length, skippedCount: nativeSkippedCount + proxies.length - usable.length };
     }
     case "singbox-outbounds":
     case "singbox-full": {
@@ -593,14 +602,14 @@ function renderSubscription(prepared, format) {
     case "surge": return clientResult(surge(proxies, true));
     case "stash": {
       const usable = proxies.filter((proxy) => proxy.network !== "xhttp" && noAnytlsReality(proxy));
-      return { body: mihomo(usable, false), contentType: "application/yaml; charset=utf-8", successCount: usable.length, skippedCount: skippedCount + proxies.length - usable.length };
+      return { body: mihomo(usable, false), contentType: "application/yaml; charset=utf-8", successCount: usable.length, skippedCount: nativeSkippedCount + proxies.length - usable.length };
     }
     case "shadowrocket": {
       const usable = uris.filter((uri) => !/[?&]type=xhttp(?:[&#]|$)/.test(uri) && !/^anytls:\/\/[^?]*\?[^#]*security=reality/.test(uri));
       return clientResult(Object.assign(base64UriList(usable), { skipped: uris.length - usable.length }));
     }
     case "v2rayn":
-    case "v2rayng": return clientResult(base64UriList(uris));
+    case "v2rayng": return { body: base64UriList(uris).body, contentType: "text/plain; charset=utf-8", successCount: uris.length, skippedCount };
     default: throw new Error("Unsupported subscription format.");
   }
 }

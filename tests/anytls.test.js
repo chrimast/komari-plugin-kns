@@ -114,6 +114,15 @@ test("AnyTLS idle-session options reach Mihomo and sing-box subscriptions", () =
   assert.equal("idle_session_timeout" in bare, false, "defaults are not written out");
 });
 
+test("AnyTLS TLS leaves SNI selection to OneBox when omitted", async () => {
+  await withPlugin(async ({ post, ctx, baseUuid }) => {
+    assert.equal((await post({ action: "setup.complete", publicBaseUrl: "https://monitor.example", defaultNode: { protocol: "vless", listenPort: 443 }, autoProvisionNewProbes: false })).statusCode, 200);
+    const result = await post({ action: "install", machineUuid: baseUuid, protocol: "anytls", listenPort: 18443, options: { security: "tls" }, confirm: true, idempotencyKey: "auto-tls-sni" });
+    assert.equal(result.statusCode, 202, result.body);
+    assert.equal(decodeRequest(ctx.execParams.command).instance.options.sni, "");
+  });
+});
+
 test("AnyTLS accepts security=reality without an SNI, and rejects what Reality cannot carry", async () => {
   await withPlugin(async ({ post, ctx, baseUuid }) => {
     assert.equal((await post({ action: "setup.complete", publicBaseUrl: "https://monitor.example", defaultNode: { protocol: "vless", listenPort: 443 }, autoProvisionNewProbes: false })).statusCode, 200);
@@ -121,8 +130,7 @@ test("AnyTLS accepts security=reality without an SNI, and rejects what Reality c
     const bad = [
       [{ security: "bogus", sni: "a.example.com" }, "invalid_security"],
       [{ security: "reality", allowInsecure: true }, "invalid_allow_insecure"],
-      [{ security: "tls" }, "sni_required"],
-      [{}, "sni_required"],
+      [{ security: "tls", sni: "not a host" }, "invalid_sni"],
     ];
     for (const [options, code] of bad) {
       const res = await post({ ...base, options, idempotencyKey: "r-bad-" + code + JSON.stringify(options) });
