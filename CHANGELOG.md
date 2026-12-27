@@ -2,6 +2,11 @@
 
 This file records public releases. Private development history before the first public release is intentionally not included.
 
+## [1.4.14] - 2026-12-27
+
+- 将 Komari 机器清单自动同步间隔从 15 秒调整为 60 秒。
+- 机器卡片系统信息移至标题下方单独显示，并压缩 OneBox 只读扫描提示。
+
 ## [1.4.13] - 2026-12-27
 
 - 去掉虚拟化分类筛选，机器卡片标签移到机器名称右侧。机器筛选栏右侧的操作按钮按两列两行排列。

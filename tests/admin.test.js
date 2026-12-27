@@ -752,7 +752,9 @@ test("check-update control exists before the page script binds it so refresh sti
   const scriptEnd = source.indexOf("</script>", bindAt);
   assert.ok(footerAt > 0 && footerAt < bindAt, "footer button must exist in DOM before the listener is attached");
   assert.ok(bindAt < refreshAt && refreshAt < scriptEnd, "refresh() must remain reachable after the optional listener");
+  assert.match(source.slice(refreshAt, scriptEnd), /setInterval\(\(\)=>\{if\(!document\.hidden\)refresh\(\);\},60000\)/);
   assert.match(source.slice(bindAt, refreshAt), /if\(checkPluginUpdate\)checkPluginUpdate\.addEventListener/);
+  assert.match(source.slice(refreshAt, scriptEnd), /setInterval\(\(\)=>\{if\(!document\.hidden\)refresh\(\);\},60000\)/);
 });
 
 

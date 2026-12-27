@@ -155,6 +155,8 @@
     .machine-card.highlight { outline:2px solid var(--blue); outline-offset:2px; }
     .machine-heading,.node-heading { display:flex; align-items:flex-start; justify-content:space-between; gap:6px 10px; flex-wrap:wrap; }
     .machine-heading h3,.node-heading h4 { margin:0; overflow-wrap:anywhere; }
+    .machine-subtitle { margin:2px 0 8px; }
+    .onebox-scan-note { margin:5px 0 0; padding:4px 7px; font-size:11px; line-height:1.4; }
     .machine-heading h3 { font-size:14px; font-weight:800; }
     .node-heading h4 { font-size:12.5px; font-weight:780; }
     .machine-meta,.node-meta,.machine-tools { display:flex; align-items:center; gap:4px 6px; flex-wrap:wrap; }
@@ -535,7 +537,7 @@
         <div class="actions"><button id="scanLegacySelected" class="secondary">只读扫描全部在线机器</button><button id="scanAndClaimAll" type="button">一键扫描并接管</button><button id="reloadMachines" class="secondary">立即同步 Komari 机器</button><button id="export" class="secondary">导出加密备份</button></div>
       </div>
       <p id="machineFilterSummary" class="small muted" aria-live="polite"></p>
-      <p id="scanBatchStatus" class="status small muted" role="status">KNS 每 15 秒自动同步 Komari 机器清单；删除或重新接入的机器会自动更新。此按钮可立即同步。只读扫描不会安装、修改或卸载节点。</p>
+      <p id="scanBatchStatus" class="status small muted" role="status">KNS 每 60 秒自动同步 Komari 机器清单；删除或重新接入的机器会自动更新。此按钮可立即同步。只读扫描不会安装、修改或卸载节点。</p>
       <p id="batchClaimStatus" class="status muted" role="status"></p><div id="batchClaimResults" class="result-list"></div>
       <p class="small muted">OneBox 检测状态来自最近 30 分钟的只读扫描；未扫描或结果过期不代表机器没有安装 OneBox。</p>
       <div id="machineRows" class="machine-list"><p class="muted empty-state">正在读取机器…</p></div>
@@ -1906,9 +1908,9 @@
     for(const machine of visibleMachines){
       const removed=!!machine.removedFromKomariAt;const card=el("article",null,"machine-card");card.dataset.machineUuid=machine.uuid;if(removed)card.dataset.removed="true";
       const instances=state.instances.filter((instance)=>instance.machineUuid===machine.uuid&&!instance.deletedAt);
-      const heading=el("div",null,"machine-heading");const titleBox=el("div");titleBox.append(el("h3",machine.name||machine.uuid),el("small",[machineRegionLabel(machine.region),machine.os,machine.arch].filter(Boolean).join(" · ")||machine.uuid,"muted small"));
+      const heading=el("div",null,"machine-heading");const titleBox=el("div");titleBox.append(el("h3",machine.name||machine.uuid),el("p",[machineRegionLabel(machine.region),machine.os,machine.arch].filter(Boolean).join(" · ")||machine.uuid,"machine-subtitle small muted"));
       const meta=el("div",null,"machine-meta");meta.append(el("span",machine.online===true?"在线":machine.online===false?"离线":"状态未知","pill "+(machine.online===true?"success":"muted")),el("span",instances.length+" 个节点","pill"),el("span",machineVirtualizationLabel(machine.virtualization),"pill"));if(removed)meta.append(el("span","Komari 已删除 · 远程停用","pill error"));const dispatchWarning=el("span","远程任务需核查","pill error");dispatchWarning.dataset.dispatchWarning="true";dispatchWarning.hidden=!machineHasUnconfirmedDispatch(machine.uuid);meta.append(dispatchWarning);
-      heading.append(titleBox,meta);card.append(heading);
+      heading.append(titleBox,meta);const subtitle=titleBox.querySelector("p");if(subtitle)subtitle.remove();card.append(heading);if(subtitle)card.append(subtitle);
       const addresses=[machine.ipv4&&"IPv4 "+machine.ipv4,machine.ipv6&&"IPv6 "+machine.ipv6].filter(Boolean);card.append(el("p",addresses.join(" · ")||"尚无可用连接地址","small muted"));
       const policy=machine.policy||{};
         const install=actionButton("安装节点",()=>startInstallForMachine(machine.uuid));install.disabled=!machineInstallSelectable(machine)||state.settings.setupComplete!==true;install.title=machineInstallSelectable(machine)?"进入安装向导，自动只读核查后再确认安装":machine.online!==true?"机器当前离线或状态未知":"请先勾选并保存远程安装授权";
@@ -1918,12 +1920,12 @@
       const blockers=el("section",null,"discovery-summary");blockers.dataset.dispatchReview="true";blockers.hidden=true;card.append(blockers);
       const discovered=Array.isArray(machine.discoveredNodes)?machine.discoveredNodes:[];
       if(machine.discoveredAt||legacyScanFailures.has(machine.uuid)){
-        const scanFresh=machineScanFresh(machine);const resultBox=el("section",null,"discovery-summary");resultBox.append(el("strong","OneBox 只读扫描结果"));
+        const scanFresh=machineScanFresh(machine);const resultBox=el("p",null,"onebox-scan-note muted small");
         if(machine.discoveredAt)resultBox.append(el("p","最近扫描："+new Date(machine.discoveredAt).toLocaleString(),"small muted"));
         if(legacyScanFailures.has(machine.uuid))resultBox.append(el("p","扫描提交失败："+legacyScanFailures.get(machine.uuid),"error small"));
         if(!scanFresh&&machine.discoveredAt){resultBox.append(el("p","扫描结果已过期，请重新扫描后再纳入管理。","small muted"));}
         else if(scanFresh&&!discovered.length)resultBox.append(el("p","最近扫描未发现可纳入的 OneBox 入站。","small muted"));
-        else if(scanFresh){resultBox.append(el("p","接管会将旧入站迁移到 KNS 管理，并短暂重载对应 OneBox 服务。","small muted discovery-disclosure"));
+        else if(scanFresh){resultBox.append(el("p","发现 "+discovered.length+" 个旧入站，可检查或接管。","small muted"));
           for(const node of discovered){const imported=instances.find((instance)=>instance.managedBy==="legacy_import"&&instance.legacyTag===node.tag);const managed=instances.some((instance)=>instance.managedBy!=="legacy_import"&&instance.legacyTag===node.tag);const pending=state.jobs.some((job)=>job.action==="machine.import"&&job.machineUuid===machine.uuid&&job.legacyTag===node.tag&&["authorized","dispatched","running","verifying"].includes(job.state));const row=el("div",null,"result-item");const portRange=(node.listen&&node.listen.port||"未知")+(Number(node.listen&&node.listen.endPort)>Number(node.listen&&node.listen.port)?"-"+node.listen.endPort:"");row.append(el("strong",node.tag+" · "+protocolName(node.protocol)+(node.runtimeId==="onebox-xray"?" · Xray":" · sing-box"),"small"),el("p","端口 "+portRange+" · "+(managed?"KNS 已接管":imported?"已导入，可接管":pending?"接管处理中":node.managed?"OneBox 已托管":node.importable?"可接管":"暂不支持"),"small muted"));if(node.importable&&!node.managed&&!managed&&!pending){const mapping=el("details",null,"advanced-fields");mapping.append(el("summary","自定义公网地址或 NAT 端口（可选）"));const mappingGrid=el("div",null,"grid");const endpointLabel=el("label","订阅对外地址");const endpointInput=document.createElement("input");endpointInput.dataset.importScope="machine-import:"+machine.uuid+":"+node.tag;endpointInput.value=imported&&imported.endpointOverride&&imported.endpointOverride.host||machine.policy&&machine.policy.manualAddress||"";endpointInput.placeholder="留空使用机器地址策略";endpointLabel.append(endpointInput);const externalLabel=el("label","NAT 外部端口");const externalInput=document.createElement("input");externalInput.dataset.importScope="machine-import:"+machine.uuid+":"+node.tag;externalInput.type="number";externalInput.min="1";externalInput.max="65535";externalInput.value=imported&&imported.nat&&imported.nat.externalPort||node.externalPort||node.nat&&node.nat.externalPort||"";externalInput.placeholder="留空使用监听端口 "+(node.listen&&node.listen.port||"");externalLabel.append(externalInput);mappingGrid.append(endpointLabel,externalLabel);mapping.append(mappingGrid);const include=actionButton(imported?"接管并启用完整管理":"接管并加入订阅",()=>importLegacyNode(machine,node,{endpointHost:endpointInput.value,externalPort:externalInput.value}));include.disabled=removed||!scanFresh||machine.online!==true||machineHasUnconfirmedDispatch(machine.uuid);if(machineHasUnconfirmedDispatch(machine.uuid))include.title="上一条远程命令结果未知，请先核查并处理任务提醒";row.append(mapping,include);}else if(!node.importable&&!node.managed&&!managed&&!pending)row.append(el("small",node.reason==="multiple_users"?"多用户节点暂不支持自动导入":"暂不支持："+node.reason,"muted small"));resultBox.append(row);}
         }
         card.append(resultBox);
@@ -2771,7 +2773,7 @@
     syncMachineFilterDropdowns();
   }
   setupMachineFilterDropdowns();
-  refresh();setInterval(()=>{if(!document.hidden)refresh();},15000);
+  refresh();setInterval(()=>{if(!document.hidden)refresh();},60000);
 })();
 </script>
 </body>
