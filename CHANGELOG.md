@@ -2,6 +2,10 @@
 
 This file records public releases. Private development history before the first public release is intentionally not included.
 
+## [1.4.13] - 2026-12-27
+
+- 去掉虚拟化分类筛选，机器卡片标签移到机器名称右侧。机器筛选栏右侧的操作按钮按两列两行排列。
+
 ## [1.4.11] - 2026-12-26
 
 - 精简机器与节点页面，默认显示全部机器，批量只读扫描覆盖全部在线机器。
