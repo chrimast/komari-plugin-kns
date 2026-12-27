@@ -365,6 +365,9 @@ test("one-click batch scan only claims freshly scanned online machines", { skip:
   await page.goto(`http://127.0.0.1:${server.address().port}/`);
   await page.locator('[data-panel="machines"]').click();
   assert.equal(await page.locator('#machineVirtualizationFilter').count(), 0);
+  assert.ok(await page.locator('.machine-heading + p.small.muted').count() > 0);
+  assert.equal(await page.locator('.machine-card .machine-heading small.muted.small').count(), 0);
+  assert.doesNotMatch(await page.locator('.machine-card').first().innerText(), /OneBox 只读扫描结果[\s\S]{0,180}\n[^\n]*\n[^\n]*\n/);
   const buttons = page.locator('.actions:has(> #scanAndClaimAll) > button');
   assert.deepEqual(await buttons.evaluateAll(items => items.map(item => item.id)),
     ['scanLegacySelected', 'scanAndClaimAll', 'reloadMachines', 'export']);
