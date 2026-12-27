@@ -364,15 +364,25 @@ test("one-click batch scan only claims freshly scanned online machines", { skip:
   });
   await page.goto(`http://127.0.0.1:${server.address().port}/`);
   await page.locator('[data-panel="machines"]').click();
+  assert.equal(await page.locator('#machineVirtualizationFilter').count(), 0);
   const buttons = page.locator('.actions:has(> #scanAndClaimAll) > button');
   assert.deepEqual(await buttons.evaluateAll(items => items.map(item => item.id)),
-    ['scanLegacySelected', 'reloadMachines', 'scanAndClaimAll', 'export']);
-  assert.equal(await page.getByText('批量扫描与机器同步', { exact: true }).count(), 0);
+    ['scanLegacySelected', 'scanAndClaimAll', 'reloadMachines', 'export']);
   assert.ok(await page.locator('#scanBatchStatus').isVisible());
-  assert.equal(new Set(await buttons.evaluateAll(items => items.map(item => item.offsetTop))).size, 1);
-  await page.setViewportSize({ width: 390, height: 800 });
-  assert.ok(new Set(await buttons.evaluateAll(items => items.map(item => item.offsetTop))).size > 1);
-  assert.ok(await buttons.evaluateAll(items => items.every(item => item.getBoundingClientRect().right <= innerWidth)));
+  for (const width of [1280, 768, 390]) {
+    await page.setViewportSize({width, height:800});
+    const [a,b,c,d] = await buttons.evaluateAll(items => items.map(item => item.getBoundingClientRect().toJSON()));
+    assert.ok(a.top === b.top && c.top === d.top && a.left === c.left && b.left === d.left && a.right < b.left && a.bottom < c.top && d.right <= width);
+    const bar = await page.locator('.machine-toolbar').boundingBox();
+    if (width >= 768) assert.ok(a.left >= bar.x + bar.width);
+    const heads = page.locator('.machine-heading');
+    assert.ok(await heads.count());
+    assert.ok(await heads.evaluateAll(items => items.every(item => {
+      const title = item.querySelector('h3').getBoundingClientRect();
+      const meta = item.querySelector('.machine-meta').getBoundingClientRect();
+      return title.right <= meta.left && Math.abs(item.getBoundingClientRect().right-meta.right)<1 && title.top < meta.bottom && meta.top < title.bottom;
+    })));
+  }
   await page.locator('#scanAndClaimAll').click();
   assert.match(await page.locator('#operationDescription').textContent(), /重载对应 OneBox 服务/);
   await page.locator('#operationConfirm').click();

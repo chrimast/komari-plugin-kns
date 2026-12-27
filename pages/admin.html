@@ -145,10 +145,6 @@
 
     /* ===== machine / node ===== */
     .machine-list { display:grid; gap:8px; }
-    .machine-toolbar { display:flex; align-items:flex-end; gap:10px; flex-wrap:wrap; margin:16px 0 12px; }
-    .machine-toolbar>label { min-width:132px; flex:1 1 145px; font-size:11px; }
-    .machine-toolbar>.machine-search { flex:2 1 220px; }
-    .machine-toolbar .machine-unmanaged-toggle { display:flex; align-items:center; gap:5px; flex:0 1 auto; min-height:39px; white-space:nowrap; }
     .machine-card .discovery-summary { margin-top:8px; padding:8px 10px; border:1px solid var(--line); border-radius:11px; background:var(--alt); }
     .discovery-summary>strong { display:block; font-size:12px; }
     .discovery-summary .result-item { margin-top:8px; background:var(--surface); }
@@ -175,9 +171,15 @@
     .machine-advanced { border-top:1px solid var(--line); padding-top:8px; }
     .machine-nodes>summary,.machine-advanced>summary,.advanced-fields>summary,.job-history>summary,.operation-optional-fields>summary { cursor:pointer; font-weight:750; color:var(--ink-2); padding:2px 0; }
     .machine-search { min-width:min(100%,230px); font-weight:650; }
-    .machine-toolbar { display:flex; flex-wrap:wrap; gap:10px; align-items:flex-end; margin:0 0 14px; }
-    .machine-toolbar > label,.machine-toolbar > .filter-field { flex:0 1 175px; min-width:0; font-size:11.5px; }
-    .machine-toolbar .machine-search { flex:1 1 240px; }
+    .machine-controls { display:flex; align-items:center; flex-wrap:wrap; gap:12px; margin-bottom:14px; }
+    .machine-toolbar { display:grid; grid-template-columns:repeat(4,minmax(0,1fr)); gap:10px; flex:1 1 280px; min-width:0; font-size:11.5px; }
+    .machine-controls > .actions { display:grid; grid-template-columns:1fr 1fr; gap:6px; flex:0 1 300px; margin-left:auto; }
+    .machine-controls > .actions button { min-width:0; padding:6px 4px; font-size:12px; line-height:1.4; }
+    @media(max-width:960px) { .machine-toolbar { grid-template-columns:1fr 1fr; } }
+    @media(max-width:660px) { .machine-controls > .actions { flex-basis:100%; } }
+    .machine-heading { flex-wrap:nowrap; gap:6px; }
+    .machine-heading > div:first-child { min-width:0; overflow-wrap:anywhere; }
+    .machine-meta { margin-left:auto; justify-content:flex-end; flex-shrink:0; max-width:68%; }
     .filter-field { min-width:0; }
     .filter-label { display:block; font-weight:650; color:var(--ink-2); }
     .filter-select { position:relative; margin-top:5px; }
@@ -351,9 +353,7 @@
       .card { padding:14px; border-radius:13px; }
       .machine-card { padding:9px 10px; border-radius:11px; }
       .metrics { gap:9px; }
-      .machine-toolbar { align-items:stretch; }
-      .machine-toolbar>label { flex-basis:calc(50% - 6px); }
-      .machine-toolbar>.machine-search { flex-basis:100%; }
+
       .metric { padding:14px; min-height:92px; }
       .metric strong { font-size:25px; }
       .page-head h1 { font-size:22px; }
@@ -363,7 +363,7 @@
       td { border:0; padding:4px 0; }
       tr { border-bottom:1px solid var(--line); padding:8px 0; }
       .table-wrap { border:0; }
-      .node-heading,.machine-heading { align-items:stretch; }
+      .node-heading { align-items:stretch; }
       .tab { justify-content:center; min-width:44px; min-height:44px; padding:8px; }
       .tab .txt { display:none; }
       .nav { justify-content:space-between; }
@@ -524,13 +524,15 @@
 
   <section id="machines" class="panel">
     <div class="card">
-      <div class="hero"><div><h2>机器与节点</h2><p class="muted">按 Komari 服务器列表顺序展示。可按区域、虚拟化类型、在线状态、OneBox 检测结果和协议筛选，也可切换卡片密度。虚拟化类型读取 Komari 探针上报，未上报时显示“虚拟化未识别”。</p></div><div class="actions"><button id="scanLegacySelected" class="secondary">只读扫描全部在线机器</button><button id="reloadMachines" class="secondary">立即同步 Komari 机器</button><button id="scanAndClaimAll" type="button">一键扫描并接管</button><button id="export" class="secondary">导出加密备份</button></div></div>
-      <div class="machine-toolbar">
-        <div class="filter-field"><span class="filter-label">区域</span><div class="filter-select" data-filter-for="machineRegionFilter"><select id="machineRegionFilter" class="filter-native" tabindex="-1" aria-hidden="true"><option value="all">全部区域</option></select><button type="button" class="filter-trigger" aria-haspopup="listbox" aria-expanded="false"><span class="filter-value">全部区域</span><svg class="filter-caret" viewBox="0 0 24 24" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></button><div class="filter-menu" role="listbox" hidden></div></div></div>
-        <div class="filter-field"><span class="filter-label">虚拟化</span><div class="filter-select" data-filter-for="machineVirtualizationFilter"><select id="machineVirtualizationFilter" class="filter-native" tabindex="-1" aria-hidden="true"><option value="all">全部类型</option></select><button type="button" class="filter-trigger" aria-haspopup="listbox" aria-expanded="false"><span class="filter-value">全部类型</span><svg class="filter-caret" viewBox="0 0 24 24" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></button><div class="filter-menu" role="listbox" hidden></div></div></div>
-        <div class="filter-field"><span class="filter-label">在线状态</span><div class="filter-select" data-filter-for="machineOnlineFilter"><select id="machineOnlineFilter" class="filter-native" tabindex="-1" aria-hidden="true"><option value="all">全部</option><option value="online">在线</option><option value="offline">离线</option><option value="unknown">未知</option></select><button type="button" class="filter-trigger" aria-haspopup="listbox" aria-expanded="false"><span class="filter-value">全部</span><svg class="filter-caret" viewBox="0 0 24 24" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></button><div class="filter-menu" role="listbox" hidden></div></div></div>
-        <div class="filter-field"><span class="filter-label">OneBox 检测</span><div class="filter-select" data-filter-for="machineOneBoxFilter"><select id="machineOneBoxFilter" class="filter-native" tabindex="-1" aria-hidden="true"><option value="all">全部</option><option value="detected">检测到 OneBox</option><option value="none">扫描未发现入站</option><option value="unknown">未扫描或结果已过期</option></select><button type="button" class="filter-trigger" aria-haspopup="listbox" aria-expanded="false"><span class="filter-value">全部</span><svg class="filter-caret" viewBox="0 0 24 24" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></button><div class="filter-menu" role="listbox" hidden></div></div></div>
-        <div class="filter-field"><span class="filter-label">协议</span><div class="filter-select" data-filter-for="machineProtocolFilter"><select id="machineProtocolFilter" class="filter-native" tabindex="-1" aria-hidden="true"><option value="all">全部协议</option></select><button type="button" class="filter-trigger" aria-haspopup="listbox" aria-expanded="false"><span class="filter-value">全部</span><svg class="filter-caret" viewBox="0 0 24 24" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></button><div class="filter-menu" role="listbox" hidden></div></div></div>
+      <div class="hero"><div><h2>机器与节点</h2><p class="muted">按 Komari 服务器列表顺序展示，可按区域、在线状态、OneBox 检测结果和协议筛选。</p></div></div>
+      <div class="machine-controls">
+        <div class="machine-toolbar">
+          <div class="filter-field"><span class="filter-label">区域</span><div class="filter-select" data-filter-for="machineRegionFilter"><select id="machineRegionFilter" class="filter-native" tabindex="-1" aria-hidden="true"><option value="all">全部区域</option></select><button type="button" class="filter-trigger" aria-haspopup="listbox" aria-expanded="false"><span class="filter-value">全部区域</span><svg class="filter-caret" viewBox="0 0 24 24" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></button><div class="filter-menu" role="listbox" hidden></div></div></div>
+          <div class="filter-field"><span class="filter-label">在线状态</span><div class="filter-select" data-filter-for="machineOnlineFilter"><select id="machineOnlineFilter" class="filter-native" tabindex="-1" aria-hidden="true"><option value="all">全部</option><option value="online">在线</option><option value="offline">离线</option><option value="unknown">未知</option></select><button type="button" class="filter-trigger" aria-haspopup="listbox" aria-expanded="false"><span class="filter-value">全部</span><svg class="filter-caret" viewBox="0 0 24 24" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></button><div class="filter-menu" role="listbox" hidden></div></div></div>
+          <div class="filter-field"><span class="filter-label">OneBox 检测</span><div class="filter-select" data-filter-for="machineOneBoxFilter"><select id="machineOneBoxFilter" class="filter-native" tabindex="-1" aria-hidden="true"><option value="all">全部</option><option value="detected">检测到 OneBox</option><option value="none">扫描未发现入站</option><option value="unknown">未扫描或结果已过期</option></select><button type="button" class="filter-trigger" aria-haspopup="listbox" aria-expanded="false"><span class="filter-value">全部</span><svg class="filter-caret" viewBox="0 0 24 24" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></button><div class="filter-menu" role="listbox" hidden></div></div></div>
+          <div class="filter-field"><span class="filter-label">协议</span><div class="filter-select" data-filter-for="machineProtocolFilter"><select id="machineProtocolFilter" class="filter-native" tabindex="-1" aria-hidden="true"><option value="all">全部协议</option></select><button type="button" class="filter-trigger" aria-haspopup="listbox" aria-expanded="false"><span class="filter-value">全部</span><svg class="filter-caret" viewBox="0 0 24 24" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></button><div class="filter-menu" role="listbox" hidden></div></div></div>
+        </div>
+        <div class="actions"><button id="scanLegacySelected" class="secondary">只读扫描全部在线机器</button><button id="scanAndClaimAll" type="button">一键扫描并接管</button><button id="reloadMachines" class="secondary">立即同步 Komari 机器</button><button id="export" class="secondary">导出加密备份</button></div>
       </div>
       <p id="machineFilterSummary" class="small muted" aria-live="polite"></p>
       <p id="scanBatchStatus" class="status small muted" role="status">KNS 每 15 秒自动同步 Komari 机器清单；删除或重新接入的机器会自动更新。此按钮可立即同步。只读扫描不会安装、修改或卸载节点。</p>
@@ -1878,11 +1880,6 @@
     const regionSelect=$("machineRegionFilter");
     const knownRegions=Array.from(new Set((state.machines||[]).map((machine)=>String(machine.region||"").trim()).filter(Boolean))).map((region)=>({value:region,label:machineRegionLabel(region)})).sort((a,b)=>a.label.localeCompare(b.label,"zh-CN"));
     setMachineFilterOptions(regionSelect,"全部区域",knownRegions);
-    const virtualizationSelect=$("machineVirtualizationFilter");
-    const knownVirtualizations=Array.from(new Set((state.machines||[]).map((machine)=>String(machine.virtualization||"").trim().toLowerCase()).filter(Boolean))).sort((a,b)=>a.localeCompare(b));
-    const virtualizationOptions=knownVirtualizations.map((value)=>({value,label:machineVirtualizationLabel(value)}));
-    if((state.machines||[]).some((machine)=>!String(machine.virtualization||"").trim()))virtualizationOptions.push({value:"__unknown__",label:"虚拟化未识别"});
-    setMachineFilterOptions(virtualizationSelect,"全部类型",virtualizationOptions);
 
     const knownProtocols=Array.from(new Set((state.instances||[]).filter((item)=>!item.deletedAt).map((item)=>String(item.protocol||"").toLowerCase()).concat((state.machines||[]).flatMap((item)=>(item.discoveredNodes||[]).map((node)=>String(node.protocol||"").toLowerCase()))).filter(Boolean))).sort();
     const protocolSelect=$("machineProtocolFilter");
@@ -1893,18 +1890,15 @@
     syncMachineFilterDropdowns();
     const protocolFilter=protocolSelect.value;
     const regionFilter=regionSelect.value;
-    const virtualizationFilter=virtualizationSelect.value;
     // Keep Komari's `admin:listClients` order; filtering must not sort cards.
     const visibleMachines=state.machines.filter((machine)=>{
 
-      const virtualization=String(machine.virtualization||"").trim().toLowerCase();
       const scanned=machineScanFresh(machine);const found=!!machine.runtimeStatus||(machine.discoveredNodes||[]).length>0;
       const oneBoxState=!scanned?"unknown":found?"detected":"none";
       return !machine.removedFromKomariAt&&
         (onlineFilter==="all"||(onlineFilter==="online"&&machine.online===true)||(onlineFilter==="offline"&&machine.online===false)||(onlineFilter==="unknown"&&machine.online==null))&&
         (oneBoxFilter==="all"||oneBoxFilter===oneBoxState)&&
         (regionFilter==="all"||String(machine.region||"").trim()===regionFilter)&&
-        (virtualizationFilter==="all"||(virtualizationFilter==="__unknown__"?!virtualization:virtualization===virtualizationFilter))&&
         (protocolFilter==="all"||machineProtocols(machine).has(protocolFilter));
     });
     $("machineFilterSummary").textContent="显示 "+visibleMachines.length+" / "+state.machines.length+" 台机器 · 顺序与 Komari 服务器列表一致";
@@ -2124,7 +2118,7 @@
     if(draftScopes.size){setStatus("globalStatus","请先保存或放弃未保存设置，再查看机器。","muted");return false;}
     if(!$("machines").classList.contains("active"))document.querySelector('[data-panel="machines"]').click();
 
-    $("machineOnlineFilter").value="all";$("machineOneBoxFilter").value="all";$("machineProtocolFilter").value="all";$("machineRegionFilter").value="all";$("machineVirtualizationFilter").value="all";
+    $("machineOnlineFilter").value="all";$("machineOneBoxFilter").value="all";$("machineProtocolFilter").value="all";$("machineRegionFilter").value="all";
     machineFocusOverrideUuid="";
     if(!draftScopes.size)renderMachines();
     const card=document.querySelector('.machine-card[data-machine-uuid="'+CSS.escape(uuid)+'"]');
@@ -2571,7 +2565,7 @@
   $("scanAndClaimAll").addEventListener("click",scanAndClaimAll);
   $("reloadMachines").addEventListener("click",async()=>{if(draftScopes.size)return setStatus("scanBatchStatus","请先保存或放弃草稿。","error");try{await postAction({action:"machine.sync"});await refresh();setStatus("scanBatchStatus","Komari 机器已同步。","success");}catch(error){setStatus("scanBatchStatus",error.message,"error");}});
   $("refresh").addEventListener("click",refresh);
-  for(const filter of [$("machineRegionFilter"),$("machineVirtualizationFilter"),$("machineOnlineFilter"),$("machineOneBoxFilter"),$("machineProtocolFilter")])filter.addEventListener("change",()=>{if(draftScopes.size){setStatus("globalStatus","请先保存或放弃草稿，再筛选机器。","muted");return;}machineFocusOverrideUuid="";renderMachines();applySetupGate();});
+  for(const filter of [$("machineRegionFilter"),$("machineOnlineFilter"),$("machineOneBoxFilter"),$("machineProtocolFilter")])filter.addEventListener("change",()=>{if(draftScopes.size){setStatus("globalStatus","请先保存或放弃草稿，再筛选机器。","muted");return;}machineFocusOverrideUuid="";renderMachines();applySetupGate();});
   $("startInstall").addEventListener("click",()=>startInstallForMachine());
   $("manageSubscriptions").addEventListener("click",()=>document.querySelector('[data-panel="subscriptions"]').click());
   $("createHomeSubscriptionLink").addEventListener("click",createHomeSubscriptionLink);
