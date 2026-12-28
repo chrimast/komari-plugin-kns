@@ -2,6 +2,10 @@
 
 This file records public releases. Private development history before the first public release is intentionally not included.
 
+## [1.4.15] - 2026-12-28
+
+- 去掉安装节点第 3 步「确认并下发」摘要区块的内边距。
+
 ## [1.4.14] - 2026-12-27
 
 - 将 Komari 机器清单自动同步间隔从 15 秒调整为 60 秒。
