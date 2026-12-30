@@ -126,6 +126,34 @@ test("machine-centered admin browser acceptance with isolated API fixtures", { s
   assert.match(review, /20000-30000.*45 秒/);
   assert.doesNotMatch(review, /fixture-secret|跳过证书校验/);
   await page.click('#deployBack');
+  for (const width of [375, 1280]) {
+    await page.setViewportSize({ width, height: 812 });
+    const draft = page.locator('[data-protocol-id="vless-xhttp"]');
+    const summary = draft.locator(':scope > summary');
+    const remove = summary.locator('button[data-remove-protocol]');
+    for (const open of [false, true]) {
+      assert.equal(await draft.evaluate(e => e.open), open);
+      assert.ok(await remove.isVisible(), `remove in summary at ${width}px, open=${open}`);
+      assert.equal(await remove.innerText(), '×');
+      assert.match(await remove.getAttribute('aria-label'), /删除.*VLESS XHTTP/);
+      assert.match(await remove.getAttribute('title'), /删除/);
+      assert.ok(await remove.evaluate(button => {
+        const box = button.getBoundingClientRect();
+        const bar = button.closest('summary').getBoundingClientRect();
+        const text = document.createRange();
+        text.selectNodeContents(button.closest('summary').firstChild);
+        return text.getBoundingClientRect().right <= box.left && Math.abs(bar.right - box.right) <= 2 && box.right <= innerWidth;
+      }));
+      if (open && width === 1280) await remove.press('Space');
+      else await remove.click();
+      assert.equal(await draft.count(), 0);
+      assert.equal(await page.locator('#protocolOptions > details').count(), 5);
+      assert.equal(await page.inputValue('[data-protocol-port="anytls"]'), '7443');
+      assert.equal(await page.inputValue('[data-protocol-hop-interval]'), '45');
+      await add('vless', 'xhttp');
+    }
+    await summary.click();
+  }
   for (const id of ['vless', 'shadowsocks', 'hysteria2', 'vless-xhttp', 'tuic', 'anytls']) {
     const row = page.locator(`[data-protocol-id="${id}"]`);
     if (!await row.evaluate(e => e.open)) await row.locator(':scope > summary').click();

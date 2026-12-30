@@ -2,6 +2,10 @@
 
 This file records public releases. Private development history before the first public release is intentionally not included.
 
+## [1.4.17] - 2026-12-30
+
+- 安装节点第 2 步「配置协议」中，移除按钮改为标题栏右侧的红色 ×，展开或折叠时都能直接移除待安装的协议，不影响已安装节点。
+
 ## [1.4.16] - 2026-12-30
 
 - 安装和重配 Hysteria2 节点时可设置跳跃端口范围和间隔，增加 OneBox 能力检查，并将跳跃参数写入订阅。
