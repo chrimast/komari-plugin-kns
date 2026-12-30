@@ -463,3 +463,32 @@ test("vless-xhttp without encryption keeps encryption=none and omits extra when 
 test("unsupported subscription formats are rejected", () => {
   assert.throws(() => buildSubscription({ instances: [] }, {}, "tsubasa", () => {}), /Unsupported subscription format/);
 });
+
+test('Hysteria2 hopping matches onebox and falls back for fixed-port clients', () => {
+  const instance = { id:'hy', name:'hy', protocol:'hysteria2', enabled:true, publish:true,
+    listen:{ port:443, transport:'udp' }, endpoint:{host:'2001:db8::1',port:443},
+    options:{ hopPorts:'20000-30000', hopInterval:45 }, tls:{sni:'test.example'},
+    credentialCiphertext:encrypted({password:'a@b'}), health:{state:'healthy'} };
+  const render = format => buildSubscription({instances:[instance], legacyNodes:[]}, {}, format, box => secrets.decryptSecret(box,key)).body;
+  assert.match(render('uri'), /a%40b@\[2001:db8::1\]:443,20000-30000\?/);
+  const outbound = () => JSON.parse(render('singbox-full')).outbounds.find(x => x.type === 'hysteria2');
+  assert.deepEqual(outbound().server_ports, ['443:443','20000:30000']);
+  assert.equal(outbound().server_port, undefined);
+  assert.equal(outbound().hop_interval, '45s');
+  assert.match(render('mihomo-provider'), /ports: "443,20000-30000"/);
+  assert.match(render('mihomo-full'), /hop-interval: "45"/);
+  for (const format of ['stash','surge','loon']) assert.doesNotMatch(render(format), /20000|hop-interval/);
+  for (const format of ['shadowrocket','v2rayn','v2rayng']) assert.match(Buffer.from(render(format),'base64').toString(), /\]:443\?/);
+  delete instance.options.hopInterval;
+  assert.equal(outbound().hop_interval,'30s');
+  for (const hopPorts of ['443-555','0-5','9-8','9-9','3-65536','2-5,7-8']) {
+    instance.options.hopPorts = hopPorts;
+    assert.equal(outbound().server_port,443);
+    assert.doesNotMatch(render('mihomo-full'),/hop-interval/);
+  }
+  instance.options = {hopPorts:'20000-30000',hopInterval:4};
+  assert.equal(outbound().server_port,443);
+  instance.options.hopInterval = 5;
+  instance.endpoint.port = 8443;
+  assert.equal(outbound().server_port,8443);
+});

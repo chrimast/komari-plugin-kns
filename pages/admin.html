@@ -208,15 +208,16 @@
     .wizard-progress { display:flex; flex-wrap:wrap; gap:8px; margin:0 0 16px; }
     .wizard-progress span { padding:6px 11px; border-radius:999px; background:var(--alt); color:var(--muted); font-size:11px; font-weight:700; }
     .wizard-progress span.current { background:var(--blue-soft); color:var(--blue); }
-    .deploy-protocols { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:11px; }
-    .protocol-card { border:1px solid var(--line); border-radius:12px; padding:13px; background:var(--surface); }
-    .protocol-card.selected { border-color:var(--blue); background:var(--blue-soft); box-shadow:0 0 0 1px var(--blue); }
-    .protocol-card>label:first-child { display:flex; align-items:center; gap:7px; color:var(--ink); font-weight:750; }
-    .protocol-card>label:first-child input { margin:0; }
-    .protocol-fields { grid-template-columns:repeat(2,minmax(0,1fr)); gap:9px; margin-top:9px; }
+    .protocol-picker { display:flex; flex-wrap:wrap; align-items:end; gap:10px; }
+    .protocol-picker label { flex:1 1 150px; min-width:0; }
+    .deploy-protocols { display:grid; gap:8px; margin:12px 0; }
+    .protocol-row { border-bottom:1px solid var(--line); min-width:0; padding:6px 0 12px; overflow-wrap:anywhere; }
+    .protocol-row>summary { cursor:pointer; padding:10px 0; font-weight:700; color:var(--blue); }
+    .protocol-fields { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:9px; margin-top:9px; }
+    .protocol-fields details,.protocol-fields .actions { grid-column:1/-1; min-width:0; }
+    .protocol-fields label,.protocol-fields select { min-width:0; max-width:100%; }
+    #deployReview li { overflow-wrap:anywhere; }
     .protocol-fields label { font-size:11.5px; }
-    .protocol-advanced-summary { display:block; margin-top:8px; padding-top:7px; border-top:1px dashed var(--line); color:var(--muted); font-size:11px; line-height:1.6; }
-    .advanced-reset { margin-top:8px; }
     .advanced-fields { margin-top:9px; }
     .connection-preview,#connectionPreview { white-space:pre-line; overflow-wrap:anywhere; }
     .home-subscription { display:grid; grid-template-columns:minmax(180px,1fr) auto; gap:12px; align-items:end; }
@@ -304,8 +305,6 @@
     .deploy-summary-section h4 { margin:0 0 7px; font-size:12px; color:var(--ink-2); }
     .deploy-summary-section ul { margin:0; padding:0; list-style:none; display:grid; gap:5px; }
     .deploy-summary-section li { display:flex; align-items:center; justify-content:space-between; gap:8px; font-size:12px; }
-    .deploy-chips { display:flex; flex-wrap:wrap; gap:6px; }
-    .deploy-chip { display:inline-flex; align-items:center; gap:5px; border-radius:999px; padding:4px 9px; background:var(--surface); border:1px solid var(--line); font-size:11.5px; }
     .deploy-preview { border:1px solid var(--line); border-radius:12px; padding:12px 14px; background:var(--surface); }
     .deploy-preview h4 { margin:0 0 7px; font-size:12px; color:var(--ink-2); }
     .deploy-preview pre { margin:0; white-space:pre-wrap; overflow-wrap:anywhere; font-family:ui-monospace,SFMono-Regular,Menlo,monospace; font-size:11.5px; color:var(--ink-2); }
@@ -489,7 +488,7 @@
       <div class="profile-drawer-shell">
       <header class="profile-drawer-header"><div><h2 id="installWizardTitle">安装节点</h2><p class="small muted">新节点使用 MiChongs sing-box，已有 Xray 节点沿用原内核。</p></div><button id="cancelInstall" class="secondary" type="button" aria-label="关闭安装向导">×</button></header>
       <div class="profile-drawer-body install-drawer-body">
-      <div class="wizard-progress"><span data-deploy-progress="1">1. 选择机器</span><span data-deploy-progress="2">2. 选择协议</span><span data-deploy-progress="3">3. 确认并下发</span></div>
+      <div class="wizard-progress"><span data-deploy-progress="1">1. 选择机器</span><span data-deploy-progress="2">2. 配置协议</span><span data-deploy-progress="3">3. 确认并下发</span></div>
       <section id="deployStep1" class="deploy-steps">
         <div class="install-selection-bar">
           <span id="installSelectionSummary" class="small muted">尚未选择机器</span>
@@ -499,11 +498,16 @@
         <p class="small muted">勾选后自动只读核查机器和旧任务；可先选择协议，核查通过后再确认安装。</p>
       </section>
       <section id="deployStep2" class="deploy-steps" hidden>
-        <p class="muted">可选择多个协议。端口会按目标机器已有节点自动避开冲突；提交前仍由服务端逐台检查。</p>
+        <div class="protocol-picker">
+          <label>协议<select id="protocolType"><option value="">请选择协议</option><option value="vless">VLESS</option><option value="hysteria2">Hysteria2</option><option value="tuic">TUIC</option><option value="anytls">AnyTLS</option><option value="shadowsocks">Shadowsocks</option></select></label>
+          <label hidden>传输 · 仅 Reality<select id="protocolTransport"><option value="">请选择传输</option><option value="tcp">TCP</option><option value="xhttp">XHTTP</option></select></label>
+          <button type="button" id="addProtocol" disabled>添加协议</button>
+        </div>
+        <p class="small muted">可逐个添加协议，点开摘要即可编辑。端口自动避开已有节点，也可手填。</p>
         <div id="protocolOptions" class="deploy-protocols"></div>
         <div class="grid"><label>节点名称（留空自动生成）<input id="instanceName" maxlength="80" placeholder="旗帜国家-机器名-协议-端口"><small class="small muted">自动命名时会通过 HTTPS 将机器公网 IP 发送到 ipwho.is 查询国家；查询失败使用“🌐未知地区”，不影响安装。填写自定义名称时不会查询。</small></label><label>连接入口<select id="entryMode"><option value="machine">使用机器的 IPv4 / IPv6 设置</option><option value="nat">公网地址 / NAT 转发</option></select></label></div>
         <label id="endpointHostField" hidden>订阅对外地址（公网 IP / 域名）<input id="endpointHost" placeholder="例如 203.0.113.10 或 node.example.com"><small class="small muted">此地址会用于所有已选机器；不同机器映射不同请分开安装。</small></label>
-        <p id="natMappingHint" class="notice small" hidden>在每个协议的“高级参数”中填写公网外部端口。还需在路由器或云网络中配置：公网地址:外部端口/协议 → 机器地址:监听端口/协议。KNS 只记录映射并生成订阅，不会修改 NAT 转发或防火墙。</p>
+        <p id="natMappingHint" class="notice small" hidden>在每个协议中填写公网外部端口。还需在路由器或云网络中配置：公网地址:外部端口/协议 → 机器地址:监听端口/协议。KNS 只记录映射并生成订阅，不会修改 NAT 转发或防火墙。</p>
         <p id="connectionPreview" class="notice small" aria-live="polite">选择机器和协议后显示连接地址预览。</p>
         <details class="advanced-fields"><summary>高级设置</summary>
           <div class="grid"><label>节点标签<input id="instanceTags" placeholder="例如：prod,sg"></label><label>机器监听地址<select id="listenAddress"><option value="::">自动双栈（推荐）</option><option value="0.0.0.0">仅 IPv4</option></select></label></div>
@@ -800,7 +804,7 @@
     if (["publicBaseUrl","subconverterUrl","converterTarget","privateSite"].includes(target.id)) return "settings:connection";
     if (["defaultNodeProtocol","defaultNodePort","defaultNodeAddress","autoProvisionEnabled"].includes(target.id) || target.closest("#defaultNodeOptions")) return "settings:defaults";
     if (["setupPublicBaseUrl","setupDefaultProtocol","setupDefaultPort","setupDefaultAddress","setupAutoProvision","setupAutoProvisionConfirm"].includes(target.id) || target.closest("#setupDefaultOptions")) return "setup";
-    if (["installMachines","protocolOptions","instanceName","listenAddress","entryMode","endpointHost","instanceTags"].includes(target.id) || target.matches("[data-protocol-select],[data-protocol-port],[data-protocol-sni],[data-protocol-method],[data-protocol-external-port],[data-protocol-option]")) return "deploy";
+    if (["installMachines","protocolOptions","protocolType","protocolTransport","instanceName","listenAddress","entryMode","endpointHost","instanceTags"].includes(target.id) || target.matches("[data-protocol-port],[data-protocol-sni],[data-protocol-method],[data-protocol-external-port],[data-protocol-option]")) return "deploy";
     return "";
   }
   document.addEventListener("input", (event) => {
@@ -894,7 +898,8 @@
     const dialog = $("operationDialog"); const form = $("operationForm");
     $("operationTitle").textContent = spec.title || "确认操作";
     $("operationDescription").textContent = spec.description || "";
-    const fields = (spec.fields || []).map(operationField);
+    const fields = (spec.fields || []).map(field => operationField(field).parentElement);
+    if(spec.hopping)fields.push(...hopFields(spec.hopping));
     const optionalFields = spec.optionalFields || [];
     if (optionalFields.length) {
       const details = document.createElement("details");
@@ -902,7 +907,7 @@
       const summary = document.createElement("summary");
       summary.textContent = spec.optionalFieldsLabel || "可选验证";
       const container = document.createElement("div");
-      container.append(...optionalFields.map(operationField));
+      container.append(...optionalFields.map(field => operationField(field).parentElement));
       details.append(summary, container);
       fields.push(details);
     }
@@ -1008,8 +1013,30 @@
   function usedPortsForTransport(occupancy,transport){const kind=String(transport||"tcp").toLowerCase();const busy=new Set();if(kind.includes("tcp"))occupancy.tcp.forEach((port)=>busy.add(port));if(kind.includes("udp"))occupancy.udp.forEach((port)=>busy.add(port));return busy;}
   function allocatePort(start,used){let port=Math.max(1,Number(start)||443);const busy=used instanceof Set?used:new Set(used||[]);while(busy.has(port)&&port<65535)port+=1;return port;}
   function assignAutoPorts(start,selected,occupancy){const used={tcp:new Set(occupancy&&occupancy.tcp),udp:new Set(occupancy&&occupancy.udp)};for(const spec of selected||[])if(spec.manual)reserveListenPort(used,spec.transport,spec.manual);const assigned={};for(const spec of selected||[]){const port=spec.manual||allocatePort(start,usedPortsForTransport(used,spec.transport));assigned[spec.id]=port;reserveListenPort(used,spec.transport,port);}return assigned;}
-  function selectedProtocolIds(){return Array.from(document.querySelectorAll("[data-protocol-select]:checked")).map((field)=>field.value);}
+  function selectedProtocolIds(){return Array.from($("protocolOptions").children,row=>row.dataset.protocolId);}
   function selectedMachineIds(){return Array.from(installMachineSelection).filter((uuid)=>(latestServerSnapshot||state)?.machines.some((machine)=>machine.uuid===uuid&&!machine.removedFromKomariAt));}
+  function hopFields(options={}){
+    const mode=operationField({name:"hop",label:"端口跳跃",type:"select",options:[["off","关闭（固定端口）"],["on","开启（定时换端口）"]],value:options.hopPorts?"on":"off",hint:"客户端定时切换 UDP 端口，机器仍监听固定端口。只映射一个公网端口时请保持关闭。"});
+    const ports=operationField({name:"hopPorts",label:"UDP 跳跃范围",value:options.hopPorts||"20000-30000",hint:"请在防火墙和安全组放行整段 UDP 端口及固定端口。范围不能包含固定端口。"});
+    const interval=operationField({name:"hopInterval",label:"切换间隔（秒）",type:"number",min:5,max:3600,value:String(options.hopInterval??30),hint:"5–3600 秒，默认 30 秒。使用 sing-box 或 Mihomo 订阅可指定间隔。"});
+    const sync=()=>{
+      for(const field of [ports,interval]){
+        field.disabled=field.parentElement.hidden=mode.value!=="on";
+        field.required=!field.disabled;
+      }
+    };
+    mode.addEventListener("change",sync);sync();
+    return [mode,ports,interval].map(field=>field.parentElement);
+  }
+  function hopError(options,port,nat){
+    if(nat)return "NAT 映射无法确认整段 UDP 端口可用，请关闭端口跳跃或改用机器直连。";
+    const range=/^([1-9]\d{0,4})-([1-9]\d{0,4})$/.exec(options.hopPorts);
+    if(!range||Number(range[1])>=Number(range[2])||Number(range[2])>65535)return "跳跃范围请按 20000-30000 填写，端口限 1–65535，起点必须小于终点。";
+    if(port>=Number(range[1])&&port<=Number(range[2]))return "跳跃范围不能包含固定监听端口 "+port+"。";
+    const seconds=Number(options.hopInterval);
+    if(!Number.isInteger(seconds)||seconds<5||seconds>3600)return "跳跃间隔请填写 5–3600 的整数秒。";
+    return "";
+  }
   function currentProtocolFields(){
     const value=(selector)=>String(document.querySelector(selector)?.value||"").trim();
     const checked=(selector)=>!!document.querySelector(selector)?.checked;
@@ -1038,6 +1065,10 @@
           options.handshakePort=number('[data-protocol-handshake-port="'+id+'"]',443);
         } else if(checked('[data-protocol-allow-insecure="'+id+'"]'))options.allowInsecure=true;
         if(id==="hysteria2"){
+          if(value('#protocolOptions [data-protocol-hop]')==="on"){
+            options.hopPorts=value('#protocolOptions [data-protocol-hop-ports]');
+            options.hopInterval=number('#protocolOptions [data-protocol-hop-interval]');
+          }
           options.upMbps=number('[data-protocol-up-mbps="'+id+'"]');
           options.downMbps=number('[data-protocol-down-mbps="'+id+'"]');
           const obfs=value('[data-protocol-obfs="'+id+'"]');if(obfs){options.obfs=obfs;options.obfsPassword=value('[data-protocol-obfs-password="'+id+'"]');}
@@ -1054,12 +1085,50 @@
       return {id,listenPort:Number(value('[data-protocol-port="'+id+'"]')),externalPort:Number(value('[data-protocol-external-port="'+id+'"]'))||undefined,sni:options.sni||"",method:options.method||"aes-128-gcm",options};
     });
   }
-  function buildProtocolCards(){
-    const host=$("protocolOptions");if(!host)return;host.replaceChildren();
-    for(const spec of protocolCatalog){
-      const card=el("article",null,"protocol-card");
-      const choose=el("label");const checkbox=document.createElement("input");checkbox.type="checkbox";checkbox.value=spec.id;checkbox.dataset.protocolSelect="true";checkbox.checked=spec.id==="vless";
-      choose.append(checkbox,el("strong",spec.name));card.append(choose,el("small",spec.transport+(spec.sniOptional?" · TLS 名称（SNI）留空自动优选":spec.needsSni?" · 需在高级参数中填写 TLS 名称（SNI）":" · 使用推荐默认值"),"muted small"));
+  function pendingProtocol(){
+    const type=$("protocolType").value, transport=$("protocolTransport").value;
+    if(type!=="vless")return type;
+    return transport==="xhttp"?"vless-xhttp":transport?"vless":"";
+  }
+  function syncProtocolPicker(){
+    const used=selectedProtocolIds(), type=$("protocolType"), transport=$("protocolTransport");
+    transport.parentElement.hidden=type.value!=="vless";
+    for(const option of type.options)option.disabled=used.includes(option.value)&&(option.value!=="vless"||used.includes("vless-xhttp"));
+    transport.options[1].disabled=used.includes("vless");
+    transport.options[2].disabled=used.includes("vless-xhttp");
+    $("addProtocol").disabled=!pendingProtocol()||used.includes(pendingProtocol());
+  }
+  function resetProtocolPicker(){
+    $("protocolType").value="";$("protocolTransport").value="";syncProtocolPicker();
+  }
+  function resetProtocols(){ $("protocolOptions").replaceChildren();resetProtocolPicker(); }
+  function protocolSummary(item,full=false){
+    const o=item.options;
+    const parts=[item.id==="vless"?"VLESS TCP Reality":protocolName(item.id),item.listenPort+"/"+protocolCatalog.find(spec=>spec.id===item.id).transport];
+    if(item.id==="hysteria2")parts.push(o.hopPorts?"端口跳跃 "+o.hopPorts+"，每 "+o.hopInterval+" 秒":"端口跳跃关闭");
+    if(item.externalPort)parts.push("公网 "+item.externalPort);
+    if(item.id==="anytls")parts.push(o.security==="reality"?"Reality":"TLS");
+    if(o.method)parts.push(o.method);else parts.push("SNI "+(o.sni||"自动"));
+    if(full){
+      for(const [key,label] of Object.entries({flow:"Flow",fingerprint:"指纹",handshakeServer:"握手域名",handshakePort:"握手端口",alpn:"ALPN",xhttpMode:"模式",paddingBytes:"Padding",encryption:"加密",encryptionAuth:"认证",upMbps:"上行 Mbps",downMbps:"下行 Mbps",obfs:"Obfs",congestionControl:"拥塞控制",udpRelayMode:"UDP Relay",idleSessionTimeout:"空闲超时（秒）"})){
+        if(o[key])parts.push(label+" "+o[key]);
+      }
+      if(o.allowInsecure)parts.push("跳过证书校验");
+    }
+    return parts.join(" · ");
+  }
+  function refreshProtocolSummaries(){
+    for(const item of currentProtocolFields()){
+      const row=$("protocolOptions").querySelector('[data-protocol-id="'+item.id+'"]');
+      row.querySelector("summary").textContent=protocolSummary(item);
+    }
+  }
+  function addProtocol(){
+      const host=$("protocolOptions"),spec=protocolCatalog.find(item=>item.id===pendingProtocol());
+      if(!spec||selectedProtocolIds().includes(spec.id))return;
+      for(const row of host.children)row.open=false;
+      const card=el("details",null,"protocol-row");card.dataset.protocolId=spec.id;card.open=true;
+      card.append(el("summary",spec.name));
       const fields=el("div",null,"protocol-fields");
       const portLabel=el("label","机器监听端口");const port=document.createElement("input");port.type="number";port.min="1";port.max="65535";port.value="443";port.required=true;port.dataset.protocolPort=spec.id;port.dataset.autoGenerated="true";portLabel.append(port);fields.append(portLabel);
       const advanced=el("details",null,"advanced-fields");const summary=el("summary","高级参数");advanced.append(summary);
@@ -1103,7 +1172,7 @@
         const up=document.createElement("input");up.type="number";up.min="0";up.max="100000";up.placeholder="0 = 不限速";up.dataset.protocolUpMbps=spec.id;addAdvanced("上行 Mbps",up);
         const down=document.createElement("input");down.type="number";down.min="0";down.max="100000";down.placeholder="0 = 不限速";down.dataset.protocolDownMbps=spec.id;addAdvanced("下行 Mbps",down);
         const obfs=selectField([["","关闭"],["salamander","salamander"]]);obfs.dataset.protocolObfs=spec.id;addAdvanced("Obfs",obfs);
-        const obfsPass=document.createElement("input");obfsPass.placeholder="obfs 密码";obfsPass.dataset.protocolObfsPassword=spec.id;const obfsPassLabel=addAdvanced("Obfs 密码",obfsPass,"仅 obfs=salamander 时使用。");
+        const obfsPass=document.createElement("input");obfsPass.type="password";obfsPass.placeholder="obfs 密码";obfsPass.dataset.protocolObfsPassword=spec.id;const obfsPassLabel=addAdvanced("Obfs 密码",obfsPass,"仅 obfs=salamander 时使用。");
         const syncObfs=()=>{obfsPassLabel.hidden=obfs.value!=="salamander";refreshProtocolAdvanced();};obfs.addEventListener("change",syncObfs);syncObfs();
       }
       if(spec.id==="anytls"){
@@ -1132,42 +1201,40 @@
       }
 
       const extLabel=el("label","公网外部端口（"+spec.transport+"）");extLabel.dataset.natField="true";const ext=document.createElement("input");ext.type="number";ext.min="1";ext.max="65535";ext.placeholder="默认与机器监听端口相同";ext.dataset.protocolExternalPort=spec.id;extLabel.append(ext);advanced.append(extLabel);
-      const advancedSummary=el("small","使用 OneBox 默认参数","small muted protocol-advanced-summary");
-      const syncAdvancedSummary=()=>{
-        const values=[];
-        for(const control of advanced.querySelectorAll("[data-protocol-option]")){
-          const label=control.closest("label")?.childNodes[0]?.textContent?.trim()||"";
-          if(control.type==="checkbox"){if(control.checked)values.push(label);continue;}
-          const value=String(control.value||"").trim();
-          if(!value)continue;
-          if(control.dataset.defaultValue!==undefined&&value===control.dataset.defaultValue)continue;
-          if(control.tagName==="SELECT"&&control.selectedIndex===0)continue;
-          values.push(label+": "+value);
+      const securityLabel=advanced.querySelector("[data-protocol-security]")?.closest("label");
+      if(securityLabel)fields.append(securityLabel);
+      const primary=advanced.querySelector("[data-protocol-sni],[data-protocol-method]")?.closest("label");
+      if(primary)fields.append(primary);
+      if(spec.id==="hysteria2"){
+        for(const label of hopFields()){
+          const control=label.querySelector("input,select");
+          control.dataset["protocol"+control.name[0].toUpperCase()+control.name.slice(1)]=spec.id;
+          fields.append(label);
         }
-        advancedSummary.textContent=values.length?values.slice(0,4).join(" · ")+(values.length>4?" …":""):"使用 OneBox 默认参数";
-      };
+      }
+      fields.append(extLabel);
       const resetAdvanced=actionButton("恢复默认",()=>{
         for(const control of advanced.querySelectorAll("[data-protocol-option]")){
           if(control.type==="checkbox")control.checked=control.dataset.defaultChecked==="true";
           else if(control.tagName==="SELECT")control.selectedIndex=0;
           else control.value=control.dataset.defaultValue||"";
         }
-        const ext=advanced.querySelector("[data-protocol-external-port]");if(ext)ext.value="";
-        const sniField=advanced.querySelector("[data-protocol-sni]");if(sniField)sniField.value="";
-        syncAdvancedSummary();renderDeployReviewIfVisible();updateConnectionPreview();
+        for(const select of advanced.querySelectorAll("select"))select.dispatchEvent(new Event("change"));
+        refreshProtocolSummaries();
       },"secondary");
-      resetAdvanced.classList.add("advanced-reset");
       advanced.append(resetAdvanced);
-      for(const control of advanced.querySelectorAll("[data-protocol-option]")){control.addEventListener("input",syncAdvancedSummary);control.addEventListener("change",syncAdvancedSummary);}
-      syncAdvancedSummary();
-      fields.append(advanced,advancedSummary);card.append(fields);host.append(card);
-      checkbox.addEventListener("change",()=>{renderProtocolFields();renderDeployReviewIfVisible();});
-      port.addEventListener("input",()=>{port.dataset.autoGenerated="false";updateConnectionPreview();renderDeployReviewIfVisible();});
-      ext.addEventListener("input",()=>{updateConnectionPreview();renderDeployReviewIfVisible();});
-      sni?.addEventListener("input",renderDeployReviewIfVisible);
-    }
-    const first=host.querySelector('[data-protocol-select="true"]:checked');if(first)first.closest(".protocol-card").classList.add("selected");
-    refreshProtocolAdvanced();
+      const actions=el("div",null,"actions");
+      const remove=actionButton("删除协议",()=>{
+        card.remove();syncProtocolPicker();renderProtocolFields();
+        host.dispatchEvent(new Event("change",{bubbles:true}));
+      });
+      remove.dataset.removeProtocol=spec.id;
+      actions.append(actionButton("自动分配端口",()=>{port.dataset.autoGenerated="true";renderProtocolFields();}),remove);
+      fields.append(advanced,actions);card.append(fields);host.append(card);
+      port.addEventListener("input",()=>{port.dataset.autoGenerated="false";});
+      resetProtocolPicker();renderProtocolFields();
+      host.dispatchEvent(new Event("change",{bubbles:true}));
+      card.scrollIntoView({block:"nearest"});
   }
   let installRandomPort=0;
   // Every protocol starts from the VLESS port. A template port wins; an empty template means one random high port per session.
@@ -1186,6 +1253,7 @@
     const selected=selectedProtocolIds().map((id)=>{const field=document.querySelector('[data-protocol-port="'+id+'"]');const value=field&&Number(field.value);return {id,transport:protocolTransport(id),manual:field&&field.dataset.autoGenerated==="false"?value:0,field};}).filter((spec)=>spec.field);
     const assigned=assignAutoPorts(start,selected,occupancy);
     for(const spec of selected){if(spec.field.dataset.autoGenerated!=="false"){spec.field.value=String(assigned[spec.id]);spec.field.dataset.autoGenerated="true";}}
+    refreshProtocolSummaries();
   }
   function refreshProtocolAdvanced(){
     for(const details of document.querySelectorAll("#protocolOptions details.advanced-fields")){
@@ -1195,19 +1263,18 @@
     }
   }
   function renderProtocolFields(){
-    for(const checkbox of document.querySelectorAll("[data-protocol-select]")){
-      const card=checkbox.closest(".protocol-card");card.classList.toggle("selected",checkbox.checked);
-      card.querySelectorAll("[data-protocol-sni]").forEach((field)=>{field.required=checkbox.checked&&field.dataset.protocolSniOptional!=="true";field.disabled=!checkbox.checked;});
-      card.querySelectorAll("[data-protocol-method],[data-protocol-external-port],[data-protocol-port],[data-protocol-option]").forEach((field)=>{field.disabled=!checkbox.checked;});
-    }
+    syncProtocolPicker();
     recomputeAutoPorts();updateEntryMode();updateConnectionPreview();
   }
   function updateEntryMode(){
     const nat=$("entryMode").value==="nat";const hostField=$("endpointHostField");hostField.hidden=!nat;$("endpointHost").required=nat;
     $("natMappingHint").hidden=!nat;
     if(!nat)$("endpointHost").value="";
-    for(const field of document.querySelectorAll("[data-protocol-external-port]")){field.closest("label").hidden=!nat;if(!nat)field.value="";if(nat&&field.closest(".protocol-card").querySelector("[data-protocol-select]").checked)field.closest("details").open=true;}
-    if(nat)document.querySelector("#deployStep2 > details.advanced-fields").open=true;
+    for(const field of document.querySelectorAll("[data-protocol-external-port]")){
+      field.closest("label").hidden=!nat;field.disabled=!nat;
+      if(!nat)field.value="";else field.closest("details").open=true;
+    }
+    refreshProtocolSummaries();
     refreshProtocolAdvanced();
   }
   function formatEndpointHost(host){return String(host||"").includes(":")&&!String(host).startsWith("[")?"["+host+"]":String(host||"");}
@@ -1221,6 +1288,11 @@
   function normalizedEndpointHost(host){const value=String(host||"").trim().replace(/^\[|\]$/g,"").replace(/\.$/,"").toLowerCase();try{return new URL("https://"+formatEndpointHost(value)).hostname.replace(/^\[|\]$/g,"");}catch(_){return value;}}
   function installPreflight(snapshot,machineIds,protocols,network){
     const errors=[];const planned=[];const instances=installInventory(snapshot).filter((item)=>!item.deletedAt);
+    for(const item of protocols){
+      if(item.id!=="hysteria2"||item.options?.hopPorts===undefined)continue;
+      const error=hopError(item.options,item.listenPort,network.nat||item.externalPort);
+      if(error)errors.push(error);
+    }
     const override=String(network.endpointHost||"").trim();
     if(network.nat&&!override)errors.push("NAT 模式需要填写公网 IP 或域名。");
     if(override){try{const parsed=new URL("https://"+formatEndpointHost(override));if(parsed.username||parsed.password||parsed.port||parsed.pathname!=="/"||parsed.search||parsed.hash||/[\s/@?#]/.test(override))throw new Error();}catch(_){errors.push("公网地址只能填写 IP 或域名，不要包含协议、端口或路径。");}}
@@ -1293,9 +1365,9 @@
     }
     machines.append(machineList);
     const protocolBox=el("section",null,"deploy-summary-section");protocolBox.append(el("h4","协议与端口"));
-    const chips=el("div",null,"deploy-chips");
-    for(const item of protocols){const transport=protocolCatalog.find((entry)=>entry.id===item.id)?.transport||"TCP";const chip=el("span",null,"deploy-chip");chip.append(el("strong",protocolName(item.id)),el("span",item.listenPort+"/"+transport));if(item.externalPort)chip.append(el("span","公网 "+item.externalPort,"small muted"));chips.append(chip);}
-    protocolBox.append(chips);
+    const list=el("ul");
+    for(const item of protocols)list.append(el("li",protocolSummary(item,true)));
+    protocolBox.append(list);
     const entry=el("section",null,"deploy-summary-section");entry.append(el("h4","连接入口"));
     const entryList=el("ul");
     entryList.append(el("li",$("entryMode").value==="nat"?$("endpointHost").value.trim()+"（NAT 转发）":"沿用每台机器的网络设置"),el("li","机器监听："+$("listenAddress").value),el("li","节点名称："+($("instanceName").value.trim()||"自动：旗帜国家-机器名-协议-端口（按公网 IP 查询国家）")));
@@ -1557,7 +1629,7 @@
     if($("installWizard").open)return;
     installWizardSession+=1;installWizardBusy=false;
 
-    $("instanceName").value="";$("instanceTags").value="";$("listenAddress").value="::";$("entryMode").value="machine";$("endpointHost").value="";buildProtocolCards();
+    $("instanceName").value="";$("instanceTags").value="";$("listenAddress").value="::";$("entryMode").value="machine";$("endpointHost").value="";resetProtocols();
     installMachineSelection.clear();if(uuid)installMachineSelection.add(uuid);
     deploymentBatch=[];$("deployNext").disabled=false;$("installBatch").disabled=false;renderDeployStep(1);renderInstallMachineOptions();setStatus("installStatus","","muted");
     $("installWizard").showModal();
@@ -2074,6 +2146,7 @@
         {name:"endpointHost",label:"订阅对外地址（留空跟随机器设置）",value:instance.endpointOverride&&instance.endpointOverride.host||"",placeholder:"公网 IPv4 / IPv6 / 域名"},
         {name:"externalPort",label:"公网外部端口（"+String(instance.listen&&instance.listen.transport||"tcp").toUpperCase()+"）",type:"number",value:String(externalPort),min:1,max:65535,placeholder:"留空使用机器监听端口 "+(instance.listen&&instance.listen.port||"")}
       ],
+      validate:data=>instance.protocol==="hysteria2"&&instance.options?.hopPorts&&(data.get("externalPort")||data.get("endpointHost").trim())?"请先在修改配置中关闭端口跳跃，再设置 NAT 映射。":"",
       confirmLabel:"保存连接设置"
     });
     if(!values)return;
@@ -2090,10 +2163,17 @@
     if(["trojan","vmess","hysteria2","tuic","anytls"].includes(instance.protocol))fields.push({name:"sni",label:"TLS SNI（可选）",value:options.sni||instance.tls&&instance.tls.sni||"",placeholder:"留空自动优选",hint:"留空由 OneBox 自动优选；也可手动填写。"});
     if(instance.protocol==="shadowsocks")fields.push({name:"method",label:"Shadowsocks 加密方法",type:"select",value:options.method||"aes-128-gcm",options:[["aes-128-gcm","AES-128-GCM"],["aes-256-gcm","AES-256-GCM"],["chacha20-ietf-poly1305","ChaCha20-Poly1305"]]});
 
-    const values=await askOperation({title:"重配置节点",description:"监听地址与对外 Endpoint 分开保存。提交后只显示已受理状态，最终结果需要任务核验。",fields,confirmLabel:"提交重配置"});
+    const values=await askOperation({title:"重配置节点",description:"监听地址与对外 Endpoint 分开保存。提交后只显示已受理状态，最终结果需要任务核验。",fields,
+      hopping:instance.protocol==="hysteria2"?options:null,
+      validate:data=>data.get("hop")==="on"?hopError(Object.fromEntries(data),Number(data.get("listenPort")),instance.nat||instance.endpointOverride?.port||instance.endpoint?.port&&Number(instance.endpoint.port)!==Number(instance.listen.port)):"",
+      confirmLabel:"提交重配置"});
     if(!values)return;
     if(["vless","vless-xhttp"].includes(instance.protocol))options.security="reality";
     if(["trojan","vmess","hysteria2","tuic","anytls"].includes(instance.protocol))options.sni=String(values.sni||"").trim();
+    if(instance.protocol==="hysteria2"){
+      delete options.hopPorts;delete options.hopInterval;
+      if(values.hop==="on"){options.hopPorts=values.hopPorts;options.hopInterval=Number(values.hopInterval);}
+    }
     if(instance.protocol==="shadowsocks")options.method=values.method;
 
     try{const result=await postAction({action:"reconfigure",machineUuid:instance.machineUuid,instanceId:instance.id,protocol:instance.protocol,listenPort:Number(values.listenPort),listenAddress:instance.listen.address||"::",options,confirm:true,idempotencyKey:idempotencyKey()});setInstanceStatus(instance.id,"修改任务已提交；等待机器执行和结果核验。"+(result.job&&result.job.id?" 任务编号 "+result.job.id:""),"muted");await refresh();}catch(error){setInstanceStatus(instance.id,error.message,"error");}
@@ -2477,8 +2557,7 @@
     $("setupCard").hidden=ready;
   }
 
-  let protocolCardsReady=false;
-  function render(){if(!state)return;if(!protocolCardsReady){buildProtocolCards();protocolCardsReady=true;}renderOverview();renderMachines();renderJobs();renderProfiles();renderSettings();renderAudit();renderDeploymentResults();refreshProfileMachineOptions();applySetupGate();}
+  function render(){if(!state)return;renderOverview();renderMachines();renderJobs();renderProfiles();renderSettings();renderAudit();renderDeploymentResults();refreshProfileMachineOptions();applySetupGate();}
 
   let refreshPromise = null;
   let refreshPending = false;
@@ -2612,10 +2691,10 @@
       renderProtocolFields();const protocols=currentProtocolFields();
       if(!protocols.length){setStatus("installStatus","请选择至少一种协议。","error");return;}
       if($("entryMode").value==="nat"&&!$("endpointHost").reportValidity())return;
-      for(const protocol of protocols){
-        const port=document.querySelector('[data-protocol-port="'+protocol.id+'"]');if(!port.reportValidity())return;
-        const sni=document.querySelector('[data-protocol-sni="'+protocol.id+'"]');if(sni&&sni.required&&!sni.checkValidity()){sni.closest("details").open=true;sni.reportValidity();return;}
-        const external=document.querySelector('[data-protocol-external-port="'+protocol.id+'"]');if(external.value&&!external.reportValidity()){external.closest("details").open=true;return;}
+      if($("protocolType").value){setStatus("installStatus","请先添加所选协议，或清空选择。","error");return;}
+      for(const field of $("protocolOptions").querySelectorAll("input,select,textarea")){
+        if(field.closest("label").hidden||field.checkValidity())continue;
+        field.closest(".protocol-row").open=true;field.closest("details").open=true;field.reportValidity();return;
       }
       const overlaps=(left,right)=>{const a=protocolCatalog.find((entry)=>entry.id===left.id)?.transport||"TCP";const b=protocolCatalog.find((entry)=>entry.id===right.id)?.transport||"TCP";return a.includes("TCP")&&b.includes("TCP")||a.includes("UDP")&&b.includes("UDP");};
       for(let index=0;index<protocols.length;index++)for(let next=index+1;next<protocols.length;next++){
@@ -2640,9 +2719,13 @@
   $("deliveryFormat").addEventListener("change",renderDeliveryFormat);
   $("saveLinkBundle").addEventListener("click",()=>{if(!deliveryState||!deliveryState.items.length)return;const body=deliveryState.items.map((item)=>item.label+"\n"+item.url).join("\n\n");const blob=new Blob(["KNS 一次性订阅链接\n创建时间："+new Date(deliveryState.createdAt).toISOString()+"\n\n"+body+"\n"],{type:"text/plain;charset=utf-8"});const url=URL.createObjectURL(blob);const link=document.createElement("a");link.href=url;link.download="kns-subscription-links.txt";link.click();setTimeout(()=>URL.revokeObjectURL(url),1000);setStatus("globalStatus","链接文件已生成，请安全保存。页面关闭后不会保留令牌。","success");});
   window.addEventListener("pagehide",clearDelivery);
-  buildProtocolCards();protocolCardsReady=true;renderProtocolFields();renderDeployStep(1);
+  $("protocolType").addEventListener("change",()=>{$("protocolTransport").value="";syncProtocolPicker();});
+  $("protocolTransport").addEventListener("change",syncProtocolPicker);
+  $("addProtocol").addEventListener("click",addProtocol);
+  $("protocolOptions").addEventListener("input",()=>{refreshProtocolSummaries();updateConnectionPreview();});
+  resetProtocols();renderDeployStep(1);
   $("installBatch").addEventListener("click",async()=>{
-    if(installPlanRunning||installWizardBusy)return;
+    if(deployStep!==3||installPlanRunning||installWizardBusy)return;
     const session=installWizardSession;
     installWizardBusy=true;$("installBatch").disabled=true;
     try{

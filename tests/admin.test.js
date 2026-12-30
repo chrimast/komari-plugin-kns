@@ -305,7 +305,7 @@ test("setup gate never re-enables offline machine or stale maintenance buttons",
     $: (id) => { if (!controls.has(id)) controls.set(id, {}); return controls.get(id); },
     document: { querySelectorAll: (selector) => selector.includes("button") ? [offline, stale] : [] },
   });
-  vm.runInContext(between("  function applySetupGate(", "  let protocolCardsReady="), context);
+  vm.runInContext(between("  function applySetupGate(", "  function render(){if(!state)return;renderOverview()"), context);
   context.applySetupGate();
   assert.equal(offline.disabled, true); assert.equal(stale.disabled, true);
   assert.equal(controls.get("installBatch").disabled, true);

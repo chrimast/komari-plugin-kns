@@ -1261,6 +1261,34 @@ function endpointConfigFingerprint(machine, instance, endpoint) {
   });
 }
 
+function hasHopFields(options) {
+  return !!options && (options.hopPorts !== undefined || options.hopInterval !== undefined);
+}
+
+function hopSettings(protocol, port, options, callback = false) {
+  if (!hasHopFields(options)) return {};
+  const match = typeof options.hopPorts === "string" && /^([1-9]\d{0,4})-([1-9]\d{0,4})$/.exec(options.hopPorts);
+  if (protocol !== "hysteria2" || !match || +match[1] >= +match[2] || +match[2] > 65535 || (port >= +match[1] && port <= +match[2])) {
+    fail(callback ? "invalid_callback" : "invalid_hop_ports", "仅 Hysteria2 支持跳跃；范围须为 1–65535 内递增的起止端口，且不能包含固定端口。", 400);
+  }
+  const interval = options.hopInterval === undefined && !callback ? 30 : options.hopInterval;
+  if (!Number.isInteger(interval) || interval < 5 || interval > 3600) fail(callback ? "invalid_callback" : "invalid_hop_interval", "跳跃间隔必须为 5–3600 的整数秒。", 400);
+  return { hopPorts: options.hopPorts, hopInterval: interval };
+}
+
+function verifyHopReport(node, protocol, port, expected) {
+  const sources = [node.options, node.client].filter(hasHopFields);
+  if (!sources.length && hasHopFields(expected)) fail("invalid_callback", "OneBox 未返回跳跃配置。", 400);
+  for (const source of sources) {
+    const actual = hopSettings(protocol, port, source, true);
+    if (!expected || actual.hopPorts !== expected.hopPorts || actual.hopInterval !== expected.hopInterval) fail("invalid_callback", "OneBox 跳跃配置与任务不匹配。", 400);
+  }
+}
+
+function checkHopMapping(options, port, nat, override) {
+  if (hasHopFields(options) && (nat || (override && override.port && Number(override.port) !== Number(port)))) fail("hop_nat_unsupported", "端口跳跃不支持 NAT 或改写公网端口，请使用直连端口。", 400);
+}
+
 function validateProtocolSettings(body) {
   const protocol = String(body.protocol || "").toLowerCase();
   const definition = PROTOCOLS[protocol];
@@ -1268,8 +1296,14 @@ function validateProtocolSettings(body) {
   const port = Number(body.listenPort || body.port);
   if (!Number.isInteger(port) || port < 1 || port > 65535) fail("invalid_port", "监听端口必须在 1–65535 之间。", 400);
   const options = body.options && typeof body.options === "object" && !Array.isArray(body.options) ? body.options : {};
-  const allowedOptions = new Set(["security", "sni", "method", "alpn", "allowInsecure", "flow", "fingerprint", "spiderX", "handshakeServer", "handshakePort", "upMbps", "downMbps", "obfs", "obfsPassword", "alterId", "cipher", "congestionControl", "udpRelayMode", ...XHTTP_OPTION_KEYS, ...ANYTLS_OPTION_KEYS]);
+  const allowedOptions = new Set(["hopPorts", "hopInterval", "security", "sni", "method", "alpn", "allowInsecure", "flow", "fingerprint", "spiderX", "handshakeServer", "handshakePort", "upMbps", "downMbps", "obfs", "obfsPassword", "alterId", "cipher", "congestionControl", "udpRelayMode", ...XHTTP_OPTION_KEYS, ...ANYTLS_OPTION_KEYS]);
   if (Object.keys(options).some((key) => !allowedOptions.has(key))) fail("invalid_options", "存在 OneBox 不支持的选项。", 400);
+  if (protocol === "hysteria2" && body.action === "reconfigure" && (options.hopPorts === "" || options.hopPorts === null) && options.hopInterval == null) {
+    delete options.hopPorts;
+    delete options.hopInterval;
+  }
+  Object.assign(options, hopSettings(protocol, port, options));
+  checkHopMapping(options, port, body.externalPort, { port: body.endpointPort });
   const sni = options.sni ? validHostname(options.sni) : "";
   if (options.sni && !sni) fail("invalid_sni", "SNI 必须是域名。", 400);
   const anytlsReality = protocol === "anytls" && options.security === "reality";
@@ -1337,13 +1371,20 @@ function portConflicts(state, machineUuid, port, transport, ignoreId, listenAddr
     const existing = listen.transport === "ws" ? "tcp" : listen.transport === "unknown" ? "tcp+udp" : listen.transport || "tcp";
     return (wantsTcp && (existing === "tcp" || existing === "tcp+udp")) || (wantsUdp && (existing === "udp" || existing === "tcp+udp"));
   };
-  if (state.instances.some((instance) => instance.machineUuid === machineUuid && instance.id !== ignoreId && !instance.deletedAt && conflicts(instance.listen || {}))) return true;
+  const overlapsHop = (options) => {
+    if (!wantsUdp || !options || !options.hopPorts) return false;
+    const [start, end] = options.hopPorts.split("-").map(Number);
+    return portRangesOverlap(port, rangeEnd, start, end);
+  };
+  if (state.instances.some((instance) => instance.machineUuid === machineUuid && instance.id !== ignoreId && !instance.deletedAt && (conflicts(instance.listen || {}) || overlapsHop(instance.options)))) return true;
+  if (wantsUdp && (state.jobs || []).some((job) => job.machineUuid === machineUuid && job.instanceId !== ignoreId && (["authorized", "dispatched", "running", "verifying"].includes(job.state) || dispatchNeedsReview(job)) &&
+    (overlapsHop(job.options) || (job.listenPort && conflicts({ port: job.listenPort, endPort: job.listenEndPort, address: job.listenAddress, transport: job.listenTransport }))))) return true;
   const machine = state.machines.find((item) => item.uuid === machineUuid);
   const scannedAt = Date.parse(machine && machine.discoveredAt || "");
   if (!Number.isFinite(scannedAt) || scannedAt > Date.now() || Date.now() - scannedAt > 5 * 60 * 1000) return false;
   const ignored = state.instances.find((item) => item.id === ignoreId && item.machineUuid === machineUuid);
   const ignoredTags = new Set(Array.isArray(ignoreTags) ? ignoreTags : []);
-  return (machine.discoveredNodes || []).some((node) => node.tag !== "kns-" + ignoreId && !ignoredTags.has(node.tag) && (!ignored || node.tag !== ignored.oneboxTag && node.tag !== ignored.legacyTag) && conflicts(node.listen || {}));
+  return (machine.discoveredNodes || []).some((node) => node.tag !== "kns-" + ignoreId && !ignoredTags.has(node.tag) && (!ignored || node.tag !== ignored.oneboxTag && node.tag !== ignored.legacyTag) && (conflicts(node.listen || {}) || overlapsHop(node.options)));
 }
 
 function natMappingConflicts(state, externalPort, transport, publicHosts, ignoreId, externalEndPort) {
@@ -1461,6 +1502,8 @@ function makeRemoteCommand(state, job, instance) {
     "printf %s " + quoteShell(payload) + " | base64 -d > \"$request_file\" && chmod 600 \"$request_file\" || exit 1",
     "if command -v curl >/dev/null 2>&1; then curl -fsSL --connect-timeout 10 --max-time 180 " + installer + " -o \"$installer\"; elif command -v wget >/dev/null 2>&1; then wget -qO \"$installer\" " + installer + "; else echo 'KNS requires curl or wget.' >&2; exit 127; fi",
     "bash -n \"$installer\" 2>/dev/null || { echo 'OneBox installer download is not a valid script.' >&2; exit 65; }",
+    ...(hasHopFields(job.options) || hasHopFields(instance && instance.options) || (state.instances || []).some((item) => item.id === job.instanceId && !item.deletedAt && hasHopFields(item.options))
+      ? [`grep -Fxq '# KNS_CAPABILITY_HY2_HOP_V1' "$installer" || { echo 'KNS_HY2_HOP_UNSUPPORTED'; exit 65; }`] : []),
     ...bootstrapCommands,
     "bash \"$installer\" kns " + quoteShell(remoteAction) + " --request-file \"$request_file\"",
     verifyCommand,
@@ -1676,6 +1719,11 @@ function validateCallbackInstance(job, body) {
   if (body.instances.length !== 1) fail("invalid_callback", "当前任务必须恰好返回一个实例。", 400);
   const node = body.instances[0] && typeof body.instances[0] === "object" ? Object.assign({}, body.instances[0]) : body.instances[0];
   if (!node || node.id !== job.instanceId || node.protocol !== job.protocol || !node.listen || Number(node.listen.port) !== job.listenPort || node.listen.transport !== job.listenTransport) fail("invalid_callback", "回调实例与待处理任务不匹配。", 400);
+  verifyHopReport(node, job.protocol, job.listenPort, job.options);
+  if (node.protocol === "hysteria2") {
+    delete node.client;
+    node.options = hopSettings(job.protocol, job.listenPort, job.options);
+  }
   const credential = node.credential;
   if (!credential || typeof credential !== "object" || Array.isArray(credential)) fail("invalid_callback", "回调缺少协议凭据。", 400);
   const secretString = (value) => typeof value === "string" && value.length > 0 && value.length <= 4096;
@@ -1904,7 +1952,9 @@ async function pollPendingJobs() {
         const bootstrapFailure = outputText.match(/(?:^|\n)KNS_BOOTSTRAP_FAILED=(\d{1,3})(?:\r?\n|$)/);
         const bootstrapCompleted = /^KNS_BOOTSTRAP=completed$/m.test(outputText);
         const oneboxErrorCode = extractOneboxErrorCode(result, job);
-        job.state = "failed"; job.updatedAt = now(); job.message = resourceLimit
+        job.state = "failed"; job.updatedAt = now(); job.message = /^KNS_HY2_HOP_UNSUPPORTED$/m.test(outputText)
+          ? "OneBox 安装脚本不支持 Hysteria2 端口跳跃，请更新安装脚本后重试。"
+          : resourceLimit
           ? (resourceLimit[1] === "low_pid_headroom" ? "探针剩余进程额度不足；OneBox 已跳过操作，请释放或提高 pids 限额后重试。" : resourceMemory ? "探针当前有效 RAM+swap 余量约 " + resourceMemory[1] + " MiB，本次操作至少需要 " + resourceMemory[2] + " MiB；OneBox 已跳过操作。请释放资源或检查容器内存/swap 限额后重试。" : "探针有效 RAM+swap 余量不足；OneBox 已跳过操作，请检查可用内存和 swap 限额后重试。")
           : /remote control is disabled\.?/i.test(outputText)
             ? "Komari Agent 的远程控制未启用；请检查该机器的 Agent 配置。"
@@ -1984,6 +2034,12 @@ async function pollPendingJobs() {
             job.state = "needs_reconcile"; job.updatedAt = now(); job.message = "远端状态结果无法与登记实例匹配。"; changed = true; continue;
           }
           if (status.instance && status.instance.id === job.instanceId) {
+            if (instance.protocol === "hysteria2" && status.instance.installed === true) {
+              try { verifyHopReport(status.instance, instance.protocol, instance.listen.port, instance.options); }
+              catch (error) {
+                job.state = "needs_reconcile"; job.updatedAt = now(); job.message = error.message; changed = true; continue;
+              }
+            }
             const resources = Array.isArray(status.instance.resources) ? status.instance.resources.slice(0, 50).map((resource) => ({
               type: safeText(resource.type || "unknown", 40), id: safeText(resource.id || "", 120), owned: resource.owned === true, shared: resource.shared === true,
               present: resource.present === true, referenceCount: Math.max(0, Number(resource.referenceCount) || 0), action: safeText(resource.action || "unknown", 40),
@@ -2013,7 +2069,10 @@ async function pollPendingJobs() {
         if (!(["uninstall", "disable", "enable"].includes(job.action)) && status.instance.protocol !== job.protocol) {
           job.state = "needs_reconcile"; job.updatedAt = now(); job.message = "远程实例协议与任务不匹配。"; changed = true; continue;
         }
-        try { ensureInstance(state, job, resolveCallbackNode(job)); }
+        try {
+          if (job.protocol === "hysteria2" && job.action !== "uninstall") verifyHopReport(status.instance, job.protocol, job.listenPort, job.options);
+          ensureInstance(state, job, resolveCallbackNode(job));
+        }
         catch (error) {
           job.updatedAt = now();
           job.pollErrorCode = error && error.code ? safeText(error.code, 32) : "verification_error";
@@ -2058,6 +2117,14 @@ function createJob(state, req, action, machine, spec, existingInstance) {
     tags: Array.isArray(spec.tags) ? spec.tags.map((tag) => safeText(tag, 32)).filter(Boolean) : [], protocol: spec.protocol,
     runtimeId: spec.runtimeId || "onebox-main", listen: { port: spec.port, ...(Number(spec.endPort || spec.port) !== Number(spec.port) ? { endPort: Number(spec.endPort) } : {}), address: spec.listenAddress, transport: spec.transport }, options: spec.options,
   };
+  if (hasHopFields(instance.options)) {
+    const hop = hopSettings(instance.protocol, instance.listen.port, instance.options);
+    checkHopMapping(hop, instance.listen.port, spec.nat || instance.nat, spec.endpointOverride || instance.endpointOverride);
+    if (["install", "reconfigure", "reinstall", "enable"].includes(action)) {
+      const [start, end] = hop.hopPorts.split("-").map(Number);
+      if (portConflicts(state, machine.uuid, start, "udp", instance.id, "::", end)) fail("port_conflict", "跳跃范围与其他 UDP 监听端口或跳跃范围冲突。", 409);
+    }
+  }
   const idempotencyKey = safeText(spec.idempotencyKey || randomId("idem"), 256);
   const job = {
     id: randomId("job"), action, state: "authorized", machineUuid: machine.uuid, machineName: machine.name,
@@ -2868,6 +2935,7 @@ async function handleAction(req, res) {
     if (!instance || instance.deletedAt) fail("instance_not_found", "实例不存在。", 404);
     const nextOverride = body.endpointHost != null ? makeEndpointOverride(body.endpointHost, body.endpointPort, !!state.settings.privateSite) : instance.endpointOverride;
     const nextNat = body.externalPort != null ? (body.externalPort ? { externalPort: validatePort(body.externalPort) } : null) : instance.nat;
+    checkHopMapping(instance.options, instance.listen.port, nextNat, nextOverride);
     const nextExternalEnd = nextNat ? validateExternalRange(nextNat.externalPort, Number(instance.listen && instance.listen.port || 0), listenEndPort(instance.listen)) : 0;
     const machine = machineByUuid(state, instance.machineUuid);
     const nextEndpoint = candidateAddress(machine, state, Object.assign({}, instance, { endpointOverride: nextOverride, nat: nextNat })) || instance.endpoint;

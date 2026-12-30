@@ -2,6 +2,11 @@
 
 This file records public releases. Private development history before the first public release is intentionally not included.
 
+## [1.4.16] - 2026-12-30
+
+- 安装和重配 Hysteria2 节点时可设置跳跃端口范围和间隔，增加 OneBox 能力检查，并将跳跃参数写入订阅。
+- 隔离环境控制面 6 步通过；真实客户端和服务端通过用户态 UDP 转发跨 4 个端口下载 6 MiB 成功。真实 nftables 规则和重启恢复未实测。
+
 ## [1.4.15] - 2026-12-28
 
 - 去掉安装节点第 3 步「确认并下发」摘要区块的内边距。

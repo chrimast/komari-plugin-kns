@@ -61,6 +61,16 @@ function endpointOf(instance) {
   return { host: String(endpoint.host || ""), port: Number(endpoint.port || listen.port || 0), source: endpoint.source || "unknown" };
 }
 
+function hoppingFields(instance, port) {
+  const { hopPorts, hopInterval = 30 } = instance.options || {};
+  if (instance.nat || instance.endpointOverride?.port || Number(instance.listen?.port) !== port) return {};
+  if (typeof hopPorts !== 'string' || !/^[1-9]\d{0,4}-[1-9]\d{0,4}$/.test(hopPorts)) return {};
+  const [start, end] = hopPorts.split('-').map(Number);
+  if (start >= end || end > 65535 || (port >= start && port <= end)) return {};
+  if (!Number.isInteger(hopInterval) || hopInterval < 5 || hopInterval > 3600) return {};
+  return { ports: port + ',' + hopPorts, 'hop-interval': String(hopInterval) };
+}
+
 function commonProxy(instance) {
   const credential = instance.credential || {};
   const tls = instance.tls || {};
@@ -154,6 +164,7 @@ function commonProxy(instance) {
       proxy.udp = true;
       break;
     case "hysteria2":
+      Object.assign(proxy, hoppingFields(instance, endpoint.port));
       proxy.password = credValue(credential, ["password", "auth", "value"]);
       proxy.sni = sni;
       proxy.alpn = alpnValue(instance, tls, ["h3"]);
@@ -225,7 +236,7 @@ function encodeUri(proxy, instance) {
     }
     case "hysteria2": {
       const options = instance.options || {};
-      return "hysteria2://" + encodeURIComponent(proxy.password) + "@" + server + "?" + query({ sni, alpn: proxy.alpn.join(","), insecure: proxy["skip-cert-verify"] ? 1 : 0, up: options.upMbps || "", down: options.downMbps || "", obfs: options.obfs || "", "obfs-password": options.obfsPassword || "" }) + "#" + label;
+      return "hysteria2://" + encodeURIComponent(proxy.password) + "@" + server + (proxy.ports ? proxy.ports.slice(proxy.ports.indexOf(",")) : "") + "?" + query({ sni, alpn: proxy.alpn.join(","), insecure: proxy["skip-cert-verify"] ? 1 : 0, up: options.upMbps || "", down: options.downMbps || "", obfs: options.obfs || "", "obfs-password": options.obfsPassword || "" }) + "#" + label;
     }
     case "tuic": {
       const options = instance.options || {};
@@ -325,6 +336,11 @@ function singbox(proxies, full) {
       item.tls = { enabled: true, server_name: proxy.sni || "", alpn: proxy.alpn };
       if (proxy["skip-cert-verify"] === true) item.tls.insecure = true;
       if (proxy.type === "hysteria2") {
+        if (proxy.ports) {
+          delete item.server_port;
+          item.server_ports = proxy.ports.split(",").map(port => port.includes("-") ? port.replace("-", ":") : port + ":" + port);
+          item.hop_interval = proxy["hop-interval"] + "s";
+        }
         if (proxy.up) item.up_mbps = Number(String(proxy.up).replace(/[^0-9]/g, "")) || undefined;
         if (proxy.down) item.down_mbps = Number(String(proxy.down).replace(/[^0-9]/g, "")) || undefined;
         if (proxy.obfs) item.obfs = { type: proxy.obfs, password: proxy["obfs-password"] || "" };
@@ -398,6 +414,7 @@ function prepareSubscription(state, profile, decrypt) {
   const proxies = [];
   const identities = [];
   const uris = [];
+  const fixedUris = [];
   const representedInstanceIds = new Set();
   const nativeInstanceIds = new Set();
   const candidateCount = (state.instances || []).filter((instance) => instance.enabled && instance.publish !== false && !instance.deletedAt).length;
@@ -445,7 +462,10 @@ function prepareSubscription(state, profile, decrypt) {
       representedInstanceIds.add(instance.id);
       nativeInstanceIds.add(instance.id);
       const uri = encodeUri(proxy, copy);
-      if (uri) uris.push(uri);
+      if (uri) {
+        uris.push(uri);
+        fixedUris.push(proxy.ports ? encodeUri({ ...proxy, ports: undefined }, copy) : uri);
+      }
     }
   }
   const selection = profileSelection(profile);
@@ -464,11 +484,12 @@ function prepareSubscription(state, profile, decrypt) {
         if (!legacyProtocols.has(protocol)) continue;
       }
       uris.push(uri);
+      fixedUris.push(uri);
     } catch (_) {}
   }
   const skippedCount = Math.max(0, candidateCount - representedInstanceIds.size);
   const nativeSkippedCount = Math.max(0, candidateCount - nativeInstanceIds.size);
-  return { proxies: assignNativeNames(proxies, identities), uris, skippedCount, nativeSkippedCount, candidateCount };
+  return { proxies: assignNativeNames(proxies, identities), uris, fixedUris, skippedCount, nativeSkippedCount, candidateCount };
 }
 
 function clientName(proxy) {
@@ -584,7 +605,8 @@ function sssub(uris, total) {
 }
 
 function renderSubscription(prepared, format) {
-  const { proxies, uris, skippedCount } = prepared;
+  const { proxies, skippedCount } = prepared;
+  const uris = format === "uri" ? prepared.uris : prepared.fixedUris;
   const nativeSkippedCount = prepared.nativeSkippedCount == null ? skippedCount : prepared.nativeSkippedCount;
   const clientResult = (result) => ({ body: result.body, contentType: result.contentType, successCount: result.successCount, skippedCount: nativeSkippedCount + result.skipped });
   switch (format) {
@@ -602,7 +624,7 @@ function renderSubscription(prepared, format) {
     case "surge": return clientResult(surge(proxies, true));
     case "stash": {
       const usable = proxies.filter((proxy) => proxy.network !== "xhttp" && noAnytlsReality(proxy));
-      return { body: mihomo(usable, false), contentType: "application/yaml; charset=utf-8", successCount: usable.length, skippedCount: nativeSkippedCount + proxies.length - usable.length };
+      return { body: mihomo(usable.map(({ ports, "hop-interval": interval, ...fixed }) => fixed), false), contentType: "application/yaml; charset=utf-8", successCount: usable.length, skippedCount: nativeSkippedCount + proxies.length - usable.length };
     }
     case "shadowrocket": {
       const usable = uris.filter((uri) => !/[?&]type=xhttp(?:[&#]|$)/.test(uri) && !/^anytls:\/\/[^?]*\?[^#]*security=reality/.test(uri));
